@@ -1,0 +1,246 @@
+"""Create the graph, install the queries and load everything into TigerGraph.
+
+    python -m agentic.tg.load                 # idempotent: skips what is already done
+    python -m agentic.tg.load --recreate      # drop the graph and start again
+    python -m agentic.tg.load --reinstall     # reinstall queries after editing queries.gsql
+
+Reads data/graph/*.jsonl (agentic/ingest/build_graph.py) and data/vectors/*
+(agentic/ingest/vectors.py). Finishes by reading the vertex and edge counts back
+from TigerGraph, failing if any differ from the files, and writing them to
+submission/graph_counts.json.
+"""
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import re
+import time
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from agentic.config import GRAPH_DIR, ROOT, VECTOR_DIR, TigerGraphSettings
+from agentic.ingest.vectors import EMBEDDING_DIM
+from agentic.text import fold
+from agentic.tg.client import TG
+
+HERE = Path(__file__).parent
+SCHEMA_FILE = HERE / "schema.gsql"
+QUERY_FILE = HERE / "queries.gsql"
+COUNTS_FILE = ROOT / "submission" / "graph_counts.json"
+BATCH = 500
+VECTOR_BATCH = 200
+
+
+def schema_types() -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]]]:
+    """Attribute types per vertex and edge type, read from schema.gsql itself."""
+    text = re.sub(r"//[^\n]*", "", SCHEMA_FILE.read_text())
+    vtypes: dict[str, dict[str, str]] = {}
+    etypes: dict[str, dict[str, str]] = {}
+    for m in re.finditer(r"ADD (VERTEX|DIRECTED EDGE) (\w+) \(", text):
+        depth, i = 1, m.end()
+        while depth:  # the attribute list, with nested DISCRIMINATOR(...) parentheses
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            i += 1
+        body = text[m.end():i - 1].replace("DISCRIMINATOR(", "").replace(")", "")
+        attrs = {}
+        for part in body.replace("\n", " ").split(","):
+            a = re.match(r"\s*(?:PRIMARY_ID\s+)?(\w+)\s+(STRING|INT|BOOL|DOUBLE)\s*$", part)
+            if a and a.group(1) != "id":
+                attrs[a.group(1)] = a.group(2)
+        (vtypes if m.group(1) == "VERTEX" else etypes)[m.group(2)] = attrs
+    return vtypes, etypes
+
+
+def defaults(attr_types: dict[str, str], row: dict) -> dict:
+    """Upsert attributes with absence written as the sentinel the queries expect."""
+    out = {}
+    for attr, typ in attr_types.items():
+        value = row.get(attr)
+        if value is None:
+            value = {"INT": -1, "DOUBLE": -1.0, "BOOL": False}.get(typ, "")
+        out[attr] = value
+    return out
+
+
+def ensure_graph(settings: TigerGraphSettings, recreate: bool) -> None:
+    admin = TG(dataclasses.replace(settings, graph=""))
+    listing = admin.gsql("LS")
+    exists = f"Graph {settings.graph}(" in listing
+    if exists and recreate:
+        print(f"dropping graph {settings.graph}")
+        print(admin.gsql(f"DROP GRAPH {settings.graph} CASCADE").strip()[-200:])
+        exists = False
+    if not exists:
+        print(f"creating graph {settings.graph}")
+        print(admin.gsql(f"CREATE GRAPH {settings.graph}()").strip()[-200:])
+
+
+def apply_schema(tg: TG, graph: str) -> None:
+    try:
+        present = {v["Name"] for v in tg.conn.getSchema(force=True).get("VertexTypes", [])}
+    except Exception:
+        present = set()
+    if {"Event", "Chunk", "SourceRecord"} <= present:
+        print("schema present")
+        return
+    print("applying schema (about a minute)")
+    out = tg.gsql(SCHEMA_FILE.read_text().replace("{graph}", graph).replace("{dim}", str(EMBEDDING_DIM)))
+    if "succeeded" not in out:
+        raise SystemExit(f"schema change failed:\n{out[-2000:]}")
+
+
+def installed_queries(tg: TG, graph: str) -> set[str]:
+    listing = tg.gsql(f"USE GRAPH {graph}\nSHOW QUERY *")
+    names = set(re.findall(r"CREATE (?:OR REPLACE )?(?:DISTRIBUTED )?QUERY (\w+)\(", listing))
+    status = tg.gsql(f"USE GRAPH {graph}\nLS")
+    return {n for n in names if re.search(rf"\b{n}\(.*\)\s*\(installed", status)}
+
+
+def query_blocks() -> dict[str, str]:
+    """queries.gsql split into one CREATE statement per query."""
+    text = QUERY_FILE.read_text()
+    parts = re.split(r"(?=^CREATE OR REPLACE QUERY )", text, flags=re.M)
+    return {re.match(r"CREATE OR REPLACE QUERY (\w+)\(", p).group(1): p.replace("INSTALL QUERY ALL", "")
+            for p in parts if p.startswith("CREATE OR REPLACE QUERY")}
+
+
+def install_queries(tg: TG, graph: str, force: bool, only: list[str] | None = None) -> None:
+    blocks = query_blocks()
+    if only:
+        print(f"reinstalling {only}")
+        out = tg.gsql(f"USE GRAPH {graph}\n" + "\n".join(blocks[q] for q in only).replace("{graph}", graph)
+                      + f"\nINSTALL QUERY {', '.join(only)}")
+        if "failed: 0" not in out:
+            raise SystemExit(out[-3000:])
+        return
+    wanted = set(blocks)
+    if not force and wanted <= installed_queries(tg, graph):
+        print(f"{len(wanted)} queries installed")
+        return
+    print(f"installing {len(wanted)} queries (several minutes)")
+    out = tg.gsql(QUERY_FILE.read_text().replace("{graph}", graph))
+    if "Query installation finished" not in out and "installed successfully" not in out.lower():
+        missing = wanted - installed_queries(tg, graph)
+        if missing:
+            raise SystemExit(f"query installation failed for {sorted(missing)}:\n{out[-3000:]}")
+    print("queries installed")
+
+
+def clear_data(tg: TG) -> None:
+    """Delete every vertex (and so every edge) so the load mirrors the files exactly."""
+    vtypes, _ = schema_types()
+    for vtype in vtypes:
+        tg.conn.delVertices(vtype)
+    print("cleared existing data")
+
+
+def load_graph(tg: TG) -> tuple[dict[str, int], dict[str, int]]:
+    vtypes, etypes = schema_types()
+    vrows: dict[str, list] = defaultdict(list)
+    with (GRAPH_DIR / "vertices.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            v = json.loads(line)
+            vrows[v["type"]].append((v["id"], defaults(vtypes[v["type"]], v)))
+    erows: dict[tuple[str, str, str], list] = defaultdict(list)
+    with (GRAPH_DIR / "edges.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            e = json.loads(line)
+            erows[(e["from_type"], e["type"], e["to_type"])].append(
+                (e["from"], e["to"], defaults(etypes[e["type"]], e)))
+
+    vcount: dict[str, int] = {}
+    for vtype, rows in sorted(vrows.items()):
+        for i in range(0, len(rows), BATCH):
+            tg.conn.upsertVertices(vtype, rows[i:i + BATCH])
+        vcount[vtype] = len(rows)
+        print(f"  {vtype:<13} {len(rows):>6}")
+    ecount: dict[str, int] = defaultdict(int)
+    for (src, etype, dst), rows in sorted(erows.items()):
+        for i in range(0, len(rows), BATCH):
+            tg.conn.upsertEdges(src, etype, dst, rows[i:i + BATCH])
+        ecount[etype] += len(rows)
+        print(f"  {etype:<16} {src}->{dst} {len(rows):>6}")
+    return vcount, dict(ecount)
+
+
+def load_chunks(tg: TG) -> int:
+    chunks = [json.loads(line) for line in (VECTOR_DIR / "chunks.jsonl").open(encoding="utf-8")]
+    vectors = np.load(VECTOR_DIR / "embeddings.npy")
+    if len(chunks) != len(vectors):
+        raise SystemExit("chunks.jsonl and embeddings.npy disagree; rerun agentic.ingest.vectors")
+    started = time.perf_counter()
+    for i in range(0, len(chunks), VECTOR_BATCH):
+        part = chunks[i:i + VECTOR_BATCH]
+        tg.conn.upsertVertices("Chunk", [
+            (c["id"], {"doc_id": c["doc_id"], "ordinal": c["ordinal"], "title": c["title"],
+                       "kind": c["kind"], "text": c["text"],
+                       "text_fold": fold(c["title"] + "\n" + c["text"]),
+                       "emb": vectors[i + j].tolist()})
+            for j, c in enumerate(part)])
+        tg.conn.upsertEdges("Doc", "HAS_CHUNK", "Chunk", [(c["doc_id"], c["id"], {}) for c in part])
+        if (i // VECTOR_BATCH) % 20 == 0:
+            print(f"  chunks {i + len(part)}/{len(chunks)}", flush=True)
+    print(f"  {len(chunks)} chunks with vectors in {time.perf_counter() - started:.0f}s")
+    return len(chunks)
+
+
+def read_counts(tg: TG) -> tuple[dict[str, int], dict[str, int]]:
+    _, etypes = schema_types()
+    vertices = tg.conn.getVertexCount("*")
+    edges = {e: tg.conn.getEdgeCount(e) for e in sorted(etypes)}
+    return dict(sorted(vertices.items())), edges
+
+
+def verify_and_write(tg: TG, expected_v: dict[str, int], expected_e: dict[str, int],
+                     timeout_s: float = 300) -> None:
+    deadline = time.time() + timeout_s
+    while True:
+        vertices, edges = read_counts(tg)
+        bad = [(k, n, vertices.get(k)) for k, n in expected_v.items() if vertices.get(k) != n]
+        bad += [(k, n, edges.get(k)) for k, n in expected_e.items() if edges.get(k) != n]
+        if not bad or time.time() > deadline:
+            break
+        time.sleep(5)
+    if bad:
+        raise SystemExit(f"counts in TigerGraph differ from the files: {bad}")
+    COUNTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    COUNTS_FILE.write_text(json.dumps({
+        "graph": tg.settings.graph,
+        "read_from": "TigerGraph (getVertexCount / getEdgeCount) after loading corpus.jsonl",
+        "vertices": vertices, "vertices_total": sum(vertices.values()),
+        "edges": edges, "edges_total": sum(edges.values()),
+        "note": "edge counts are for the forward edge types; each also has a reverse edge rev_<NAME>",
+    }, indent=2) + "\n")
+    print(f"\ncounts verified; wrote {COUNTS_FILE.relative_to(ROOT)}")
+    print(f"  vertices {sum(vertices.values())}  edges {sum(edges.values())}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--recreate", action="store_true")
+    ap.add_argument("--reinstall", action="store_true")
+    ap.add_argument("--skip-data", action="store_true", help="schema and queries only")
+    ap.add_argument("--install", nargs="+", metavar="QUERY", help="reinstall just these queries")
+    args = ap.parse_args()
+
+    settings = TigerGraphSettings.from_env()
+    ensure_graph(settings, args.recreate)
+    tg = TG(settings)
+    apply_schema(tg, settings.graph)
+    install_queries(tg, settings.graph, args.reinstall or args.recreate, args.install)
+    if args.skip_data or args.install:
+        return
+    clear_data(tg)
+    print("loading graph")
+    expected_v, expected_e = load_graph(tg)
+    print("loading chunks and vectors")
+    expected_v["Chunk"] = load_chunks(tg)
+    expected_e["HAS_CHUNK"] = expected_v["Chunk"]
+    verify_and_write(tg, expected_v, expected_e)
+
+
+if __name__ == "__main__":
+    main()
