@@ -125,7 +125,8 @@ for the event asked about and "not in the corpus" rests on evidence.
    retry with other words, a document to read, the sources behind a result) or
    writes the final answer: status, answer, explanation, citations.
 4. **Stop.** The model stops when the evidence answers the question. A hard cap
-   of four model calls bounds cost; the last turn must answer. An answer written
+   of five model calls bounds cost (plus up to four retries of a generation the
+   provider rejected, whose tokens are counted); the last turn must answer. An answer written
    before any query is refused and sent back.
 5. **Check.** A deterministic, question-agnostic step keeps only citations some
    tool returned, and turns an "answered" with no evidence at all into
