@@ -178,6 +178,9 @@ class Agent:
 
         record = self._finalise(qid, final, evidence, trace)
         record["latency_ms"] = round((time.perf_counter() - started) * 1000)
+        # Every document a tool showed the model, in first-seen order: what
+        # retrieval surfaced, so a missed document can be told from an unused one.
+        record["evidence_doc_ids"] = list(dict.fromkeys(evidence))
         record["trace"] = trace.steps
         return record
 
