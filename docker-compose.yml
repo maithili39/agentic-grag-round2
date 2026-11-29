@@ -1,0 +1,17 @@
+# TigerGraph Community Edition, for running the whole system on one machine.
+#
+#   docker compose up -d        # first start takes ~2 minutes while services boot
+#
+# The same code runs against TigerGraph Cloud (Savanna): set TG_HOST to the
+# workspace URL and TG_SECRET in .env instead of using this container.
+services:
+  tigergraph:
+    image: tigergraph/community:4.2.5
+    container_name: tg-round2
+    ports:
+      - "14240:14240"   # GSQL server, GraphStudio and RESTPP (/restpp)
+    ulimits:
+      nofile:
+        soft: 1000000
+        hard: 1000000
+    restart: unless-stopped

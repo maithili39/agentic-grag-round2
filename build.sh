@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# One-command build:  ./build.sh corpus.jsonl
+#
+#   1. Python environment from the lock file (uv if present, else venv + pip)
+#   2. TigerGraph: starts the local Community Edition container unless TG_HOST
+#      in .env points somewhere else (e.g. TigerGraph Cloud)
+#   3. corpus -> typed property graph (deterministic, no LLM)
+#   4. corpus -> chunks + local embeddings (cached; only new text is embedded)
+#   5. schema, installed queries, bulk load, count check -> submission/graph_counts.json
+set -euo pipefail
+CORPUS="$(realpath "${1:?usage: ./build.sh corpus.jsonl}")"
+cd "$(dirname "$0")"
+
+if [ ! -x .venv/bin/python ]; then
+  echo "== creating .venv from requirements.lock"
+  if command -v uv >/dev/null 2>&1; then
+    uv venv --python 3.12 .venv
+    uv pip install --python .venv/bin/python -r requirements.lock
+  else
+    python3.12 -m venv .venv
+    .venv/bin/pip install -r requirements.lock
+  fi
+fi
+[ -f .env ] || { echo "no .env: copy .env.example to .env and fill in GROQ_API_KEY"; exit 1; }
+
+TG_HOST_VALUE="$(grep -E '^TG_HOST=' .env | cut -d= -f2- || true)"
+if [ -z "$TG_HOST_VALUE" ] || [[ "$TG_HOST_VALUE" == *localhost* ]] || [[ "$TG_HOST_VALUE" == *127.0.0.1* ]]; then
+  echo "== starting TigerGraph Community Edition (docker compose)"
+  docker compose up -d
+fi
+echo "== waiting for TigerGraph"
+.venv/bin/python -m agentic.tg.wait
+
+echo "== building the graph from $CORPUS"
+.venv/bin/python -m agentic.ingest.build_graph "$CORPUS"
+echo "== chunking and embedding"
+.venv/bin/python -m agentic.ingest.vectors "$CORPUS"
+echo "== loading TigerGraph"
+.venv/bin/python -m agentic.tg.load
+echo "== build complete"

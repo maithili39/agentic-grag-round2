@@ -1,0 +1,450 @@
+// The installed queries the agent's tools call. Every answer is built from these.
+//
+// They are general primitives: filters, group-and-count, edition walks, text and
+// vector retrieval. None of them knows a question type, a question's wording or
+// an answer, so a question nobody has seen composes from the same calls.
+//
+// Counting, grouping, maxima and minima happen here, in the database, not in the
+// language model: a model counting 18 wrestling events from prose miscounts, and
+// pasting 18 articles into its context costs far more than one query.
+//
+// Name matching: `name_words` are folded words (agentic/text.py), and a vertex
+// matches when every word occurs as a whole word in its padded `words`
+// attribute, e.g. " men 100 metre " LIKE "% men %". Absent INT values are -1 and
+// are excluded from every numeric comparison and extreme.
+
+USE GRAPH {graph}
+
+CREATE OR REPLACE QUERY find_events(
+    STRING sport = "", STRING season = "", INT year_from = 0, INT year_to = 9999,
+    SET<STRING> name_words, STRING noc = "", STRING noc_medal = "gold",
+    STRING sort_by = "", BOOL ascending = TRUE, INT lim = 60
+) FOR GRAPH {graph} SYNTAX v2 {
+  SumAccum<INT> @hits;
+  SumAccum<INT> @key;
+  MaxAccum<INT> @@max_value;
+  MinAccum<INT> @@min_value;
+
+  Ev = {Event.*};
+  R = SELECT e FROM Ev:e
+      WHERE (sport == "" OR lower(e.sport) == sport)
+        AND (season == "" OR e.season == season)
+        AND e.year >= year_from AND e.year <= year_to
+        AND (noc == ""
+             OR ((noc_medal == "gold" OR noc_medal == "any") AND (e.gold_noc == noc OR e.gold2_noc == noc))
+             OR ((noc_medal == "silver" OR noc_medal == "any") AND (e.silver_noc == noc OR e.silver2_noc == noc))
+             OR ((noc_medal == "bronze" OR noc_medal == "any") AND (e.bronze_noc == noc OR e.bronze2_noc == noc)))
+      POST-ACCUM
+        FOREACH w IN name_words DO
+          IF e.words LIKE "% " + w + " %" THEN e.@hits += 1 END
+        END;
+  R = SELECT e FROM R:e WHERE e.@hits == name_words.size()
+      POST-ACCUM
+        IF sort_by == "nations" THEN e.@key = e.nations
+        ELSE IF sort_by == "competitors" THEN e.@key = e.competitors
+        ELSE e.@key = e.year END;
+  V = SELECT e FROM R:e WHERE e.@key >= 0 ACCUM @@max_value += e.@key, @@min_value += e.@key;
+
+  IF sort_by == "" THEN
+    Out = SELECT e FROM R:e ORDER BY e.year ASC, e.title ASC LIMIT lim;
+  ELSE IF ascending THEN
+    Out = SELECT e FROM R:e WHERE e.@key >= 0 ORDER BY e.@key ASC, e.year ASC LIMIT lim;
+  ELSE
+    Out = SELECT e FROM R:e WHERE e.@key >= 0 ORDER BY e.@key DESC, e.year ASC LIMIT lim;
+  END;
+
+  PRINT R.size() AS matched, V.size() AS with_value,
+        @@max_value AS max_value, @@min_value AS min_value;
+  PRINT Out AS events;
+}
+
+CREATE OR REPLACE QUERY medal_table(
+    STRING sport = "", STRING season = "", INT year_from = 0, INT year_to = 9999,
+    SET<STRING> name_words, STRING medal = "gold", STRING group_by = "noc",
+    BOOL individual_only = FALSE
+) FOR GRAPH {graph} SYNTAX v2 {
+  // Groups medals by nation (through WON_BY_NATION) or by athlete (through
+  // MEDAL) and returns, per group, the set of "event|medal" keys it holds. A
+  // set, so a four-person crew is one gold for its nation, not four.
+  SumAccum<INT> @hits;
+  MapAccum<STRING, SetAccum<STRING>> @@groups;
+  MapAccum<STRING, SetAccum<STRING>> @@names;
+  SetAccum<VERTEX> @@used;
+
+  Ev = {Event.*};
+  R = SELECT e FROM Ev:e
+      WHERE (sport == "" OR lower(e.sport) == sport)
+        AND (season == "" OR e.season == season)
+        AND e.year >= year_from AND e.year <= year_to
+      POST-ACCUM
+        FOREACH w IN name_words DO
+          IF e.words LIKE "% " + w + " %" THEN e.@hits += 1 END
+        END;
+  R = SELECT e FROM R:e
+      WHERE e.@hits == name_words.size() AND (NOT individual_only OR NOT e.team_event);
+
+  IF group_by == "athlete" THEN
+    X = SELECT a FROM R:e -(MEDAL>:m)- Athlete:a
+        WHERE medal == "any" OR m.medal == medal
+        ACCUM @@groups += (a.id -> e.id + "|" + m.medal),
+              @@names += (a.id -> a.name),
+              @@used += e;
+  ELSE
+    X = SELECT n FROM R:e -(WON_BY_NATION>:w)- Nation:n
+        WHERE medal == "any" OR w.medal == medal
+        ACCUM @@groups += (n.id -> e.id + "|" + w.medal),
+              @@names += (n.id -> n.id),
+              @@used += e;
+  END;
+
+  Used = {@@used};
+  PRINT R.size() AS events_scanned;
+  PRINT @@groups AS groups;
+  PRINT @@names AS names;
+  PRINT Used[Used.title, Used.event_name, Used.sport, Used.year, Used.season] AS events;
+}
+
+CREATE OR REPLACE QUERY repeat_medalists(
+    STRING sport = "", STRING season = "", SET<STRING> name_words, STRING medal = "gold",
+    BOOL individual_only = TRUE, INT min_editions = 2
+) FOR GRAPH {graph} SYNTAX v2 {
+  // Athletes holding the same medal in the same event (EventSeries) at
+  // min_editions or more different Games.
+  SumAccum<INT> @hits;
+  MapAccum<STRING, SetAccum<INT>> @years;
+  MapAccum<STRING, SetAccum<STRING>> @docs;
+  OrAccum @repeat;
+  SetAccum<STRING> @@series_ids;
+
+  Ev = {Event.*};
+  R = SELECT e FROM Ev:e
+      WHERE (sport == "" OR lower(e.sport) == sport) AND (season == "" OR e.season == season)
+      POST-ACCUM
+        FOREACH w IN name_words DO
+          IF e.words LIKE "% " + w + " %" THEN e.@hits += 1 END
+        END;
+  R = SELECT e FROM R:e WHERE e.@hits == name_words.size();
+
+  A = SELECT a FROM R:e -(MEDAL>:m)- Athlete:a
+      WHERE (medal == "any" OR m.medal == medal)
+        AND (NOT individual_only OR (m.team_size == 1 AND NOT e.team_event))
+      ACCUM a.@years += (e.series_id -> e.year), a.@docs += (e.series_id -> e.id)
+      POST-ACCUM
+        FOREACH (sid, ys) IN a.@years DO
+          IF ys.size() >= min_editions THEN a.@repeat += TRUE, @@series_ids += sid END
+        END;
+  A = SELECT a FROM A:a WHERE a.@repeat;
+
+  Ss = {EventSeries.*};
+  S = SELECT s FROM Ss:s WHERE @@series_ids.contains(s.id);
+  PRINT A[A.name, A.@years, A.@docs] AS athletes;
+  PRINT S[S.name, S.sport, S.season] AS series;
+}
+
+CREATE OR REPLACE QUERY event_history(
+    STRING sport = "", STRING season = "", SET<STRING> name_words,
+    INT year_from = 0, INT year_to = 9999
+) FOR GRAPH {graph} SYNTAX v2 {
+  // Every edition of the events whose name contains name_words, with the
+  // nations figure's maximum and minimum per event computed here.
+  SumAccum<INT> @hits;
+  MaxAccum<INT> @@best;
+  MapAccum<STRING, MaxAccum<INT>> @@max_nations;
+  MapAccum<STRING, MinAccum<INT>> @@min_nations;
+
+  Ss = {EventSeries.*};
+  S = SELECT s FROM Ss:s
+      WHERE (sport == "" OR lower(s.sport) == sport) AND (season == "" OR s.season == season)
+      POST-ACCUM
+        FOREACH w IN name_words DO
+          IF s.words LIKE "% " + w + " %" THEN s.@hits += 1 END
+        END;
+  // Keep the series matching the most words; when none matches them all the
+  // caller reports these as the closest names, without their data.
+  S = SELECT s FROM S:s WHERE s.@hits > 0 ACCUM @@best += s.@hits;
+  S = SELECT s FROM S:s WHERE s.@hits == @@best;
+  INT series_matched = S.size();
+  S = SELECT s FROM S:s LIMIT 12;
+  E = SELECT e FROM S:s -(<IN_SERIES)- Event:e
+      WHERE e.year >= year_from AND e.year <= year_to
+      ACCUM IF e.nations >= 0 THEN
+              @@max_nations += (s.id -> e.nations), @@min_nations += (s.id -> e.nations)
+            END;
+  PRINT series_matched AS series_matched, @@best AS words_matched;
+  PRINT S[S.name, S.sport, S.season, S.words] AS series;
+  PRINT E AS editions;
+  PRINT @@max_nations AS max_nations, @@min_nations AS min_nations;
+}
+
+CREATE OR REPLACE QUERY athlete_medals(
+    SET<STRING> name_words, INT year_from = 0, INT year_to = 9999
+) FOR GRAPH {graph} SYNTAX v2 {
+  TYPEDEF TUPLE<STRING athlete_id, STRING athlete, STRING event_id, STRING title,
+                INT event_year, STRING sport, STRING event_name, STRING colour,
+                STRING noc, INT team_size, BOOL team_event> MedalRow;
+  TYPEDEF TUPLE<STRING athlete_id, STRING athlete, STRING event_id, STRING title,
+                INT event_year, STRING place, STRING noc, STRING mark> PlaceRow;
+  SumAccum<INT> @hits;
+  ListAccum<MedalRow> @@medals;
+  ListAccum<PlaceRow> @@placings;
+
+  Ath = {Athlete.*};
+  A = SELECT a FROM Ath:a
+      POST-ACCUM
+        FOREACH w IN name_words DO
+          IF a.words LIKE "% " + w + " %" THEN a.@hits += 1 END
+        END;
+  A = SELECT a FROM A:a WHERE a.@hits == name_words.size();
+  INT athletes_matched = A.size();
+  A = SELECT a FROM A:a LIMIT 10;
+  M = SELECT e FROM A:a -(<MEDAL:m)- Event:e
+      WHERE e.year >= year_from AND e.year <= year_to
+      ACCUM @@medals += MedalRow(a.id, a.name, e.id, e.title, e.year, e.sport, e.event_name,
+                                 m.medal, m.noc, m.team_size, e.team_event);
+  P = SELECT e FROM A:a -(<PLACED:p)- Event:e
+      WHERE e.year >= year_from AND e.year <= year_to
+      ACCUM @@placings += PlaceRow(a.id, a.name, e.id, e.title, e.year, p.place, p.noc, p.mark);
+  PRINT athletes_matched AS athletes_matched;
+  PRINT A[A.name] AS athletes;
+  PRINT @@medals AS medals;
+  PRINT @@placings AS placings;
+}
+
+CREATE OR REPLACE QUERY games_step(
+    INT year, STRING season, STRING direction = "next", INT steps = 1
+) FOR GRAPH {graph} SYNTAX v2 {
+  // Walks the corpus's own chain of Games editions, so "the Games held
+  // immediately after 2024" is answered from the data, not from memory.
+  ListAccum<STRING> @@path;
+  INT i = 0;
+  G = {Games.*};
+  Cur = SELECT g FROM G:g WHERE g.year == year AND g.season == season;
+  WHILE i < steps AND Cur.size() > 0 DO
+    IF direction == "previous" THEN
+      Cur = SELECT t FROM Cur:s -(<NEXT_EDITION)- Games:t POST-ACCUM @@path += t.id;
+    ELSE
+      Cur = SELECT t FROM Cur:s -(NEXT_EDITION>)- Games:t POST-ACCUM @@path += t.id;
+    END;
+    i = i + 1;
+  END;
+  Season = SELECT g FROM G:g WHERE g.season == season;
+  PRINT Cur[Cur.year, Cur.season, Cur.name] AS reached;
+  PRINT @@path AS path;
+  PRINT Season[Season.year] AS editions_in_corpus;
+}
+
+CREATE OR REPLACE QUERY doc_chunks(STRING doc_id, INT max_chunks = 400) FOR GRAPH {graph} SYNTAX v2 {
+  Ds = {Doc.*};
+  D = SELECT d FROM Ds:d WHERE d.id == doc_id;
+  C = SELECT c FROM D:d -(HAS_CHUNK>)- Chunk:c WHERE c.ordinal < max_chunks;
+  PRINT D[D.title, D.kind, D.synthetic, D.approx_tokens, D.infobox] AS doc;
+  PRINT C[C.ordinal, C.text] AS chunks;
+}
+
+CREATE OR REPLACE QUERY text_search(
+    SET<STRING> terms, STRING kind = "", INT lim = 40
+) FOR GRAPH {graph} SYNTAX v2 {
+  // Chunks whose folded text (title included) contains every term.
+  SumAccum<INT> @hits;
+  Cs = {Chunk.*};
+  C = SELECT c FROM Cs:c WHERE kind == "" OR c.kind == kind
+      POST-ACCUM
+        FOREACH t IN terms DO
+          IF c.text_fold LIKE "%" + t + "%" THEN c.@hits += 1 END
+        END;
+  C = SELECT c FROM C:c WHERE c.@hits == terms.size();
+  INT chunks_matched = C.size();
+  C = SELECT c FROM C:c ORDER BY c.doc_id ASC, c.ordinal ASC LIMIT lim;
+  PRINT chunks_matched AS chunks_matched;
+  PRINT C[C.doc_id, C.title, C.kind, C.ordinal, C.text] AS chunks;
+}
+
+CREATE OR REPLACE QUERY vector_search(LIST<FLOAT> qv, INT k = 8, STRING kind = "") FOR GRAPH {graph} SYNTAX v2 {
+  // Similarity search over TigerGraph's native vector index on Chunk.emb,
+  // optionally restricted to chunks of one document kind. The hits come back
+  // unordered, so the cosine distances are returned for the caller to rank.
+  MapAccum<VERTEX, FLOAT> @@distance;
+  IF kind == "" THEN
+    Hits = vectorSearch({Chunk.emb}, qv, k, {distance_map: @@distance});
+  ELSE
+    Cs = {Chunk.*};
+    Cand = SELECT c FROM Cs:c WHERE c.kind == kind;
+    Hits = vectorSearch({Chunk.emb}, qv, k, {candidate_set: Cand, distance_map: @@distance});
+  END;
+  PRINT Hits[Hits.doc_id, Hits.title, Hits.kind, Hits.ordinal, Hits.text] AS hits;
+  PRINT @@distance AS distances;
+}
+
+CREATE OR REPLACE QUERY sources(
+    STRING event_id = "", SET<STRING> athlete_words, SET<STRING> terms, STRING published_on = ""
+) FOR GRAPH {graph} SYNTAX v2 {
+  // LA 2028 source records narrowed by every criterion given: linked to an
+  // event (ABOUT), mentioning an athlete (MENTIONS), containing words, or
+  // published on a date. Each record comes back with the events it is about.
+  SumAccum<INT> @hits;
+  SumAccum<INT> @thits;
+  OrAccum @keep;
+  SetAccum<STRING> @about;
+
+  S = {SourceRecord.*};
+  IF event_id != "" THEN
+    Evs = {Event.*};
+    Ev = SELECT e FROM Evs:e WHERE e.id == event_id;
+    S = SELECT s FROM Ev:e -(<ABOUT)- SourceRecord:s;
+  END;
+  IF athlete_words.size() > 0 THEN
+    Ath = {Athlete.*};
+    A = SELECT a FROM Ath:a
+        POST-ACCUM
+          FOREACH w IN athlete_words DO
+            IF a.words LIKE "% " + w + " %" THEN a.@hits += 1 END
+          END;
+    A = SELECT a FROM A:a WHERE a.@hits == athlete_words.size();
+    M = SELECT s FROM A:a -(<MENTIONS)- SourceRecord:s POST-ACCUM s.@keep += TRUE;
+    S = SELECT s FROM S:s WHERE s.@keep;
+  END;
+  IF terms.size() > 0 THEN
+    S = SELECT s FROM S:s
+        POST-ACCUM
+          FOREACH t IN terms DO
+            IF s.text_fold LIKE "%" + t + "%" THEN s.@thits += 1 END
+          END;
+    S = SELECT s FROM S:s WHERE s.@thits == terms.size();
+  END;
+  IF published_on != "" THEN
+    S = SELECT s FROM S:s WHERE s.published_local LIKE published_on + "%";
+  END;
+  X = SELECT e FROM S:s -(ABOUT>:r)- Event:e ACCUM s.@about += (e.id + " = " + e.title);
+  PRINT S[S.title, S.publisher, S.published_local, S.published_utc, S.is_signed, S.body,
+          S.@about] AS records;
+}
+
+CREATE OR REPLACE QUERY find_films(
+    SET<STRING> title_words, SET<STRING> person_words, STRING role = "director",
+    INT year_from = 0, INT year_to = 9999, INT lim = 60
+) FOR GRAPH {graph} SYNTAX v2 {
+  // Films by title words, director or actor, and release year, each with its
+  // gross-to-budget ratio computed here when both figures share a currency.
+  // A range ("$65–70 million") gives a low and a high ratio.
+  SumAccum<INT> @hits;
+  SumAccum<INT> @phits;
+  OrAccum @by_person;
+  SetAccum<STRING> @directors;
+  SumAccum<DOUBLE> @ratio_low;
+  SumAccum<DOUBLE> @ratio_high;
+
+  Fs = {Film.*};
+  F = SELECT f FROM Fs:f
+      WHERE (year_from == 0 OR f.year >= year_from)
+        AND (year_to == 9999 OR (f.year >= 0 AND f.year <= year_to))
+      POST-ACCUM
+        FOREACH w IN title_words DO
+          IF f.words LIKE "% " + w + " %" THEN f.@hits += 1 END
+        END;
+  F = SELECT f FROM F:f WHERE f.@hits == title_words.size();
+  IF person_words.size() > 0 THEN
+    Ps = {Person.*};
+    P = SELECT p FROM Ps:p
+        POST-ACCUM
+          FOREACH w IN person_words DO
+            IF p.words LIKE "% " + w + " %" THEN p.@phits += 1 END
+          END;
+    P = SELECT p FROM P:p WHERE p.@phits == person_words.size();
+    IF role == "actor" THEN
+      X = SELECT f FROM P:p -(<STARRING)- Film:f POST-ACCUM f.@by_person += TRUE;
+    ELSE
+      X = SELECT f FROM P:p -(<DIRECTED_BY)- Film:f POST-ACCUM f.@by_person += TRUE;
+    END;
+    F = SELECT f FROM F:f WHERE f.@by_person;
+  END;
+  D = SELECT p FROM F:f -(DIRECTED_BY>)- Person:p ACCUM f.@directors += p.name;
+  F = SELECT f FROM F:f
+      POST-ACCUM
+        IF f.budget_low > 0 AND f.gross_low > 0 AND f.budget_currency == f.gross_currency THEN
+          f.@ratio_low = f.gross_low / f.budget_high,
+          f.@ratio_high = f.gross_high / f.budget_low
+        END
+      ORDER BY f.year ASC LIMIT lim;
+  PRINT F[F.title, F.released, F.year, F.budget, F.gross, F.budget_currency, F.runtime,
+          F.@directors, F.@ratio_low, F.@ratio_high] AS films;
+}
+
+CREATE OR REPLACE QUERY person_info(SET<STRING> name_words) FOR GRAPH {graph} SYNTAX v2 {
+  // A person: their article's infobox when they have one, the films they
+  // directed or starred in, and how many office terms the graph holds for them.
+  SumAccum<INT> @hits;
+  SetAccum<STRING> @directed;
+  SetAccum<STRING> @starred;
+  SumAccum<INT> @terms;
+  SumAccum<STRING> @infobox;
+
+  Ps = {Person.*};
+  P = SELECT p FROM Ps:p
+      POST-ACCUM
+        FOREACH w IN name_words DO
+          IF p.words LIKE "% " + w + " %" THEN p.@hits += 1 END
+        END;
+  P = SELECT p FROM P:p WHERE p.@hits == name_words.size();
+  INT persons_matched = P.size();
+  P = SELECT p FROM P:p LIMIT 8;
+  X = SELECT f FROM P:p -(<DIRECTED_BY)- Film:f
+      ACCUM p.@directed += (f.id + " = " + f.title + " (" + to_string(f.year) + ")");
+  X = SELECT f FROM P:p -(<STARRING)- Film:f
+      ACCUM p.@starred += (f.id + " = " + f.title + " (" + to_string(f.year) + ")");
+  X = SELECT t FROM P:p -(HELD_TERM>)- OfficeTerm:t ACCUM p.@terms += 1;
+  X = SELECT d FROM P:p -(<DESCRIBES)- Doc:d ACCUM p.@infobox += d.infobox;
+  PRINT persons_matched AS persons_matched;
+  PRINT P[P.name, P.doc_id, P.@directed, P.@starred, P.@terms, P.@infobox] AS persons;
+}
+
+CREATE OR REPLACE QUERY office_terms(SET<STRING> name_words, SET<STRING> office_words) FOR GRAPH {graph} SYNTAX v2 {
+  // A person's terms in office (optionally one office), plus the terms their
+  // predecessors and successors held in that same office, with total days per
+  // holder and office summed here.
+  SumAccum<INT> @hits;
+  SumAccum<INT> @ohits;
+  SetAccum<STRING> @offices;
+  MapAccum<STRING, SumAccum<INT>> @@total_days;
+  MapAccum<STRING, SumAccum<INT>> @@term_count;
+
+  Ps = {Person.*};
+  P = SELECT p FROM Ps:p
+      POST-ACCUM
+        FOREACH w IN name_words DO
+          IF p.words LIKE "% " + w + " %" THEN p.@hits += 1 END
+        END;
+  P = SELECT p FROM P:p WHERE p.@hits == name_words.size() LIMIT 6;
+  T = SELECT t FROM P:p -(HELD_TERM>)- OfficeTerm:t
+      POST-ACCUM
+        FOREACH w IN office_words DO
+          IF t.office_key LIKE "%" + w + "%" THEN t.@ohits += 1 END
+        END;
+  T = SELECT t FROM T:t WHERE t.@ohits == office_words.size();
+  N1 = SELECT q FROM T:t -(TERM_PREDECESSOR>)- Person:q ACCUM q.@offices += t.office_key;
+  N2 = SELECT q FROM T:t -(TERM_SUCCESSOR>)- Person:q ACCUM q.@offices += t.office_key;
+  N = N1 UNION N2;
+  NT = SELECT u FROM N:q -(HELD_TERM>)- OfficeTerm:u WHERE q.@offices.contains(u.office_key);
+  NT = NT MINUS T;
+  AllT = T UNION NT;
+  X = SELECT u FROM AllT:u
+      POST-ACCUM
+        IF u.days >= 0 THEN @@total_days += (u.holder + " | " + u.office_key -> u.days) END,
+        @@term_count += (u.holder + " | " + u.office_key -> 1);
+  PRINT P[P.name, P.doc_id] AS persons;
+  PRINT T AS terms;
+  PRINT NT AS neighbour_terms;
+  PRINT @@total_days AS total_days, @@term_count AS term_count;
+}
+
+CREATE OR REPLACE QUERY vocabulary() FOR GRAPH {graph} SYNTAX v2 {
+  // Names the planner may use, read from the graph at start-up.
+  SumAccum<INT> @events;
+  Sp = {Sport.*};
+  Sp = SELECT s FROM Sp:s -(<IN_SPORT)- Event:e ACCUM s.@events += 1;
+  G = {Games.*};
+  G = SELECT g FROM G:g -(<AT_GAMES)- Event:e ACCUM g.@events += 1;
+  PRINT Sp[Sp.name, Sp.@events] AS sports;
+  PRINT G[G.year, G.season, G.@events] AS games;
+}
+
+INSTALL QUERY ALL

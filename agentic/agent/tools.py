@@ -1,0 +1,796 @@
+"""The agent's tools. Each is a general primitive over one or more installed queries.
+
+A tool normalises its arguments (folded words, a canonical sport name), runs its
+TigerGraph queries as trace steps, and renders the rows compactly with every
+document id in [brackets] so the model can cite exactly what it saw. Counting,
+grouping, sorting and extremes are done by the queries (or, for ordering rows a
+query already computed, deterministically here), never by the model.
+
+No tool knows what a question is about. The model picks tools and arguments; the
+same calls serve questions nobody has written yet.
+"""
+from __future__ import annotations
+
+import re
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from agentic.agent.trace import Trace
+from agentic.text import FILLER, fold, query_words, words
+from agentic.tg.client import TG, now_iso
+
+
+@dataclass
+class ToolOutput:
+    text: str
+    doc_ids: list[str] = field(default_factory=list)
+    status: str = "ok"  # ok | empty | error
+
+
+class ToolError(ValueError):
+    """A bad argument, reported back to the model so it can correct the call."""
+
+
+# ── result parsing ──────────────────────────────────────────────────────────
+def _rows(result: list, key: str) -> list[dict]:
+    for block in result:
+        if isinstance(block, dict) and key in block:
+            out = []
+            for item in block[key] or []:
+                if isinstance(item, dict) and "attributes" in item:
+                    row = {"id": item.get("v_id")}
+                    for k, v in item["attributes"].items():
+                        k = k.split(".", 1)[1] if "." in k else k
+                        row[k.lstrip("@")] = v
+                    out.append(row)
+                else:
+                    out.append(item)
+            return out
+    return []
+
+
+def _val(result: list, key: str, default=None):
+    for block in result:
+        if isinstance(block, dict) and key in block:
+            return block[key]
+    return default
+
+
+def _present(v) -> bool:
+    return v not in (None, "", -1, -1.0)
+
+
+def _int(v) -> int | None:
+    if v in (None, ""):
+        return None
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        raise ToolError(f"expected a number, got {v!r}") from None
+
+
+def _short_title(title: str) -> str:
+    return re.sub(r" at the (\d{4}) (Summer|Winter) Olympics", r" \1", title or "")
+
+
+def _medals(e: dict) -> str:
+    parts = []
+    for colour in ("gold", "silver", "bronze"):
+        cells = []
+        for slot in (colour, colour + "2"):
+            if _present(e.get(slot)):
+                noc = e.get(slot + "_noc")
+                cells.append(f"{e[slot]} ({noc})" if _present(noc) else e[slot])
+        if cells:
+            parts.append(f"{colour} " + ", ".join(cells))
+    return " · ".join(parts) if parts else "no medallists stated"
+
+
+def _event_line(e: dict) -> str:
+    bits = [f"[{e['id']}] {_short_title(e.get('title', ''))}"]
+    if _present(e.get("venue")):
+        bits.append(str(e["venue"]))
+    if _present(e.get("date_raw")):
+        bits.append(str(e["date_raw"]))
+    counts = []
+    for k in ("competitors", "teams", "nations"):
+        if _present(e.get(k)):
+            counts.append(f"{e[k]} {k}")
+    bits.append(", ".join(counts) if counts else "no competitor/nation figures")
+    if _present(e.get("win_value")):
+        bits.append(f"winning mark {e['win_value']}")
+    bits.append(_medals(e))
+    return " | ".join(bits)
+
+
+class Tools:
+    """All tools over one TigerGraph connection."""
+
+    def __init__(self, tg: TG):
+        self.tg = tg
+        self.sports: dict[str, str] = {}
+        self.games: list[tuple[int, str]] = []
+
+    # ── vocabulary, read once from the graph ────────────────────────────────
+    def load_vocabulary(self) -> None:
+        self.tg.context = {"qid": "session", "step": 0, "tool": "vocabulary"}
+        try:
+            call = self.tg.query("vocabulary", {})
+        finally:
+            self.tg.context = {}
+        self.sports = {fold(r["name"]): r["name"] for r in _rows(call.result, "sports")}
+        self.games = sorted((int(r["year"]), r["season"]) for r in _rows(call.result, "games"))
+
+    def vocabulary_text(self) -> str:
+        sports = ", ".join(sorted(self.sports.values()))
+        by_season: dict[str, list[int]] = defaultdict(list)
+        for y, s in self.games:
+            by_season[s].append(y)
+        games = "; ".join(f"{s}: {', '.join(map(str, ys))}" for s, ys in sorted(by_season.items()))
+        return f"Sports: {sports}.\nGames with event articles: {games}."
+
+    # ── dispatch ─────────────────────────────────────────────────────────────
+    def run(self, name: str, args: dict, trace: Trace) -> ToolOutput:
+        fn = getattr(self, f"t_{name}", None)
+        if fn is None or not isinstance(args, dict):
+            return ToolOutput(f"unknown tool {name!r} or bad args", status="error")
+        try:
+            return fn(trace, **{k: v for k, v in args.items() if v not in (None, "")})
+        except ToolError as exc:
+            return ToolOutput(f"error: {exc}", status="error")
+        except TypeError as exc:
+            return ToolOutput(f"error: bad arguments for {name}: {exc}", status="error")
+        except Exception as exc:  # a failed TigerGraph call is reported, never hidden
+            return ToolOutput(f"error: {type(exc).__name__}: {str(exc)[:300]}", status="error")
+
+    # ── argument normalisation ──────────────────────────────────────────────
+    def _sport(self, sport: str | None) -> str:
+        if not sport:
+            return ""
+        f = fold(sport)
+        if f in self.sports:
+            return f
+        close = [k for k in self.sports if f in k or k in f]
+        if len(close) == 1:
+            return close[0]
+        raise ToolError(f"unknown sport {sport!r}; sports are: {', '.join(sorted(self.sports.values()))}")
+
+    @staticmethod
+    def _season(season: str | None) -> str:
+        if not season:
+            return ""
+        s = season.strip().capitalize()
+        if s not in ("Summer", "Winter"):
+            raise ToolError("season must be Summer or Winter")
+        return s
+
+    @staticmethod
+    def _years(year=None, year_from=None, year_to=None) -> tuple[int, int]:
+        if year not in (None, ""):
+            y = _int(year)
+            return y, y
+        return (_int(year_from) or 0), (_int(year_to) or 9999)
+
+    def _event_words(self, event: str | None, sport: str = "") -> list[str]:
+        drop = set(FILLER) | set(words(sport))
+        return query_words(event, frozenset(drop))
+
+    # ── Olympic events ───────────────────────────────────────────────────────
+    def t_find_events(self, trace: Trace, sport=None, season=None, year=None, year_from=None,
+                      year_to=None, event=None, noc=None, noc_medal="gold", sort_by=None,
+                      order="asc", limit=40) -> ToolOutput:
+        sp = self._sport(sport)
+        y0, y1 = self._years(year, year_from, year_to)
+        sort_by = (sort_by or "").lower()
+        if sort_by not in ("", "nations", "competitors", "year"):
+            raise ToolError("sort_by must be nations, competitors or year")
+        params = {"sport": sp, "season": self._season(season), "year_from": y0, "year_to": y1,
+                  "name_words": self._event_words(event, sp), "noc": (noc or "").upper(),
+                  "noc_medal": (noc_medal or "gold").lower(),
+                  "sort_by": "" if sort_by == "year" else sort_by,
+                  "ascending": str(order).lower() != "desc", "lim": 60}
+        shown_max = min(_int(limit) or 40, 60)
+        call = trace.tg_query("find_events", "find_events", params)
+        events = _rows(call.result, "events")
+        matched = _val(call.result, "matched", 0)
+        if not events:
+            return self._no_events(trace, params)
+        key = params["sort_by"]
+        n_words = len(params["name_words"])
+
+        def extra(e):  # words in the event's name beyond those asked for
+            return len(str(e.get("words", "")).split()) - n_words if n_words else 0
+        if key:
+            events.sort(key=lambda e: (e.get(key, -1), e.get("year", 0)), reverse=not params["ascending"])
+        else:
+            # Exact names first: "men's 400 metres" before "men's 4 x 400 metres relay".
+            events.sort(key=lambda e: (extra(e) > 0, e.get("year", 0), e.get("title", "")))
+        near = [e for e in events if extra(e) > 0] if n_words and not key else []
+        if near and len(near) < len(events):
+            events = [e for e in events if extra(e) == 0]
+        events = events[:shown_max]
+        head = f"{matched} event(s) matched {self._describe(params)}"
+        if key:
+            with_value = _val(call.result, "with_value", 0)
+            head += (f"; {with_value} have a {key} figure ({matched - with_value} do not and are "
+                     f"left out of the ranking); sorted by {key} {'ascending' if params['ascending'] else 'descending'}")
+            extreme = events[0].get(key)
+            tied = [e for e in events if e.get(key) == extreme]
+            head += f"; {'lowest' if params['ascending'] else 'highest'} {key} = {extreme} ({len(tied)} event(s))"
+        if len(events) < matched:
+            head += f"; showing {len(events)}"
+        lines = [head] + [_event_line(e) for e in events]
+        if near and events and extra(events[0]) == 0:
+            lines.append("Not shown, longer names that also contain these words: " + "; ".join(
+                sorted({f"{e.get('event_name')} ({e.get('year')})" for e in near})[:15]))
+        return ToolOutput("\n".join(lines), [e["id"] for e in events])
+
+    def _no_events(self, trace: Trace, params: dict) -> ToolOutput:
+        """An empty lookup, with the names of the events that do exist under the
+        broader filters, so "not in the corpus" rests on evidence rather than on
+        one failed spelling."""
+        msg = f"no events matched {self._describe(params)}"
+        if not (params.get("name_words") or params.get("noc")):
+            return ToolOutput(msg, status="empty")
+        if not (params.get("sport") or params.get("year_from") or params.get("year_to", 9999) != 9999):
+            return ToolOutput(msg + ". Add a sport or year to list the events that exist.", status="empty")
+        broad = {**params, "name_words": [], "noc": "", "sort_by": "", "lim": 120}
+        call = trace.tg_query("find_events", "find_events", broad)
+        rows = sorted(_rows(call.result, "events"), key=lambda e: (e.get("year", 0), e.get("title", "")))
+        if not rows:
+            return ToolOutput(msg + f"; no events at all {self._describe(broad)}", status="empty")
+        names = sorted({f"{e.get('event_name')} ({e.get('sport')} {e.get('year')})" for e in rows})
+        return ToolOutput(f"{msg}. The {len(names)} event(s) that exist {self._describe(broad)}: "
+                          + "; ".join(names), status="empty")
+
+    def _resolve_events(self, trace: Trace, tool: str, sport=None, season=None, year=None,
+                        event=None) -> list[dict]:
+        """Events named by sport, Games and event name, best name match first."""
+        # The model often writes the Games into the name ("women's triple jump
+        # 2028 Summer"); read a year and season from it when not given apart.
+        if year in (None, "") and event:
+            m = re.search(r"\b(1[89]\d\d|20\d\d)\b", str(event))
+            year = m.group(1) if m else None
+        if not season and event:
+            m = re.search(r"\b(summer|winter)\b", str(event), re.I)
+            season = m.group(1) if m else None
+        sp = self._sport(sport)
+        y0, y1 = self._years(year)
+        name_words = self._event_words(event, sp)
+        if not name_words:
+            raise ToolError("give doc_id/event_id, or event (with sport and year)")
+        params = {"sport": sp, "season": self._season(season), "year_from": y0, "year_to": y1,
+                  "name_words": name_words, "noc": "", "noc_medal": "gold", "sort_by": "",
+                  "ascending": True, "lim": 20}
+        call = trace.tg_query(tool, "find_events", params)
+        rows = _rows(call.result, "events")
+        if not rows:
+            return []
+        extra = {e["id"]: len(str(e.get("words", "")).split()) - len(name_words) for e in rows}
+        best = min(extra.values())
+        return sorted((e for e in rows if extra[e["id"]] == best), key=lambda e: e.get("year", 0))
+
+    @staticmethod
+    def _describe(p: dict) -> str:
+        bits = []
+        if p.get("sport"):
+            bits.append(f"sport={p['sport']}")
+        if p.get("season"):
+            bits.append(f"season={p['season']}")
+        if p.get("year_from", 0) or p.get("year_to", 9999) != 9999:
+            y0, y1 = p.get("year_from", 0), p.get("year_to", 9999)
+            bits.append(f"year={y0}" if y0 == y1 else f"years={y0 or '…'}-{y1 if y1 != 9999 else '…'}")
+        if p.get("name_words"):
+            bits.append(f"event words={' '.join(p['name_words'])}")
+        if p.get("noc"):
+            bits.append(f"{p.get('noc_medal', 'gold')} won by {p['noc']}")
+        return "(" + ", ".join(bits) + ")" if bits else "(no filters)"
+
+    def t_medal_table(self, trace: Trace, sport=None, season=None, year=None, year_from=None,
+                      year_to=None, event=None, medal="gold", group_by="noc",
+                      individual_only=False, min_count=1) -> ToolOutput:
+        sp = self._sport(sport)
+        y0, y1 = self._years(year, year_from, year_to)
+        group_by = "athlete" if str(group_by).lower().startswith("athlete") else "noc"
+        medal = (medal or "gold").lower()
+        if medal not in ("gold", "silver", "bronze", "any"):
+            raise ToolError("medal must be gold, silver, bronze or any")
+        params = {"sport": sp, "season": self._season(season), "year_from": y0, "year_to": y1,
+                  "name_words": self._event_words(event, sp), "medal": medal,
+                  "group_by": group_by, "individual_only": bool(individual_only)}
+        call = trace.tg_query("medal_table", "medal_table", params)
+        scanned = _val(call.result, "events_scanned", 0)
+        groups: dict[str, list[str]] = _val(call.result, "groups", {}) or {}
+        names = {k: (sorted(v)[0] if isinstance(v, list) and v else str(v))
+                 for k, v in (_val(call.result, "names", {}) or {}).items()}
+        events = {e["id"]: e for e in _rows(call.result, "events")}
+        if not groups:
+            return ToolOutput(f"{scanned} event(s) matched {self._describe(params)}; no {medal} medals found",
+                              status="empty")
+        min_count = _int(min_count) or 1
+        ranked = sorted(groups.items(), key=lambda kv: (-len(kv[1]), names.get(kv[0], kv[0])))
+        kept = [(k, v) for k, v in ranked if len(v) >= min_count]
+        what = "medals" if medal == "any" else f"{medal} medals"
+        lines = [f"{what} per {'nation' if group_by == 'noc' else 'athlete'} over {scanned} event(s) "
+                 f"{self._describe(params)}: {len(groups)} {'nations' if group_by == 'noc' else 'athletes'} "
+                 f"won at least one" + (f"; {len(kept)} have {min_count} or more" if min_count > 1 else "")]
+        top = len(kept[0][1]) if kept else 0
+        cited: list[str] = []
+        for i, (k, keys) in enumerate(kept[:25]):
+            label = names.get(k, k)
+            entry = f"{label}: {len(keys)}"
+            if i < 8 or len(keys) == top:
+                items = []
+                for key in sorted(keys, key=lambda s: (events.get(s.split('|')[0], {}).get("year", 0), s)):
+                    eid, colour = key.split("|")
+                    ev = events.get(eid, {})
+                    tag = f" {colour}" if medal == "any" else ""
+                    items.append(f"{ev.get('event_name', eid)} {ev.get('year', '')}{tag} [{eid}]")
+                    cited.append(eid)
+                entry += " — " + "; ".join(items)
+            lines.append(entry)
+        if len(kept) > 25:
+            lines.append(f"… {len(kept) - 25} more with fewer")
+        ties = [names.get(k, k) for k, v in kept if len(v) == top]
+        lines.append(f"Most: {', '.join(ties)} with {top}" + (" (tie)" if len(ties) > 1 else ""))
+        return ToolOutput("\n".join(lines), cited)
+
+    def t_repeat_winners(self, trace: Trace, sport=None, season=None, event=None, medal="gold",
+                         individual_only=True, min_editions=2) -> ToolOutput:
+        sp = self._sport(sport)
+        params = {"sport": sp, "season": self._season(season),
+                  "name_words": self._event_words(event, sp), "medal": (medal or "gold").lower(),
+                  "individual_only": bool(individual_only), "min_editions": _int(min_editions) or 2}
+        call = trace.tg_query("repeat_winners", "repeat_medalists", params)
+        athletes = _rows(call.result, "athletes")
+        series = {s["id"]: s for s in _rows(call.result, "series")}
+        if not athletes:
+            return ToolOutput(f"no athlete won {params['medal']} in the same event at "
+                              f"{params['min_editions']}+ Games {self._describe(params)}", status="empty")
+        lines = [f"Athletes with {params['medal']}{' (i.e. won)' if params['medal'] == 'gold' else ''} "
+                 f"in the same event at {params['min_editions']} or more "
+                 f"Games {self._describe(params)}"
+                 + (", individual events only" if params["individual_only"] else "") + ":"]
+        cited = []
+        for a in sorted(athletes, key=lambda r: r.get("name", "")):
+            for sid, years in sorted((a.get("years") or {}).items()):
+                if len(years) < params["min_editions"]:
+                    continue
+                docs = sorted((a.get("docs") or {}).get(sid, []))
+                s = series.get(sid, {})
+                lines.append(f"{a.get('name')} — {s.get('sport', '')} {s.get('name', sid)} "
+                             f"({s.get('season', '')}): {', '.join(map(str, sorted(years)))} "
+                             + " ".join(f"[{d}]" for d in docs))
+                cited += docs
+        return ToolOutput("\n".join(lines), cited)
+
+    def t_event_history(self, trace: Trace, event=None, sport=None, season=None, year_from=None,
+                        year_to=None) -> ToolOutput:
+        sp = self._sport(sport)
+        name_words = self._event_words(event, sp)
+        if not name_words:
+            raise ToolError("event is required, e.g. \"men's 100 metres\"")
+        y0, y1 = self._years(None, year_from, year_to)
+        params = {"sport": sp, "season": self._season(season), "name_words": name_words,
+                  "year_from": y0, "year_to": y1}
+        call = trace.tg_query("event_history", "event_history", params)
+        series = _rows(call.result, "series")
+        editions = _rows(call.result, "editions")
+        if not series:
+            return ToolOutput(f"no event name shares a word with {self._describe(params)}", status="empty")
+        if (_val(call.result, "words_matched", 0) or 0) < len(name_words):
+            return ToolOutput(
+                f"no event name contains all of {name_words}; the closest names (matching "
+                f"{_val(call.result, 'words_matched', 0)} of {len(name_words)} words) are: " + "; ".join(
+                    f"{x.get('sport')} – {x.get('name')} ({x.get('season')})" for x in series)
+                + ". Call again with the exact name if one of these is the event meant.", status="empty")
+        maxes = _val(call.result, "max_nations", {}) or {}
+        mins = _val(call.result, "min_nations", {}) or {}
+        by_series: dict[str, list[dict]] = defaultdict(list)
+        for e in editions:
+            by_series[e.get("series_id")].append(e)
+        # The closest name wins: the fewest words beyond the ones asked for.
+        extra = {s["id"]: len(str(s.get("words", "")).split()) - len(name_words) for s in series}
+        best = min(extra.values())
+        chosen = [s for s in series if extra[s["id"]] == best][:3]
+        others = [s for s in series if extra[s["id"]] != best]
+        lines, cited = [], []
+        for s in chosen:
+            rows = sorted(by_series.get(s["id"], []), key=lambda e: e.get("year", 0))
+            lines.append(f"{s.get('sport')} – {s.get('name')} ({s.get('season')}): "
+                         f"{len(rows)} edition(s) in the corpus")
+            for e in rows:
+                lines.append(f"  {e.get('year')}: " + _event_line(e).split("] ", 1)[1].split(" | ", 1)[-1]
+                             + f" [{e['id']}]")
+                cited.append(e["id"])
+            mx, mn = maxes.get(s["id"]), mins.get(s["id"])
+            stated = [e for e in rows if _present(e.get("nations"))]
+            if stated and mx is not None:
+                at_max = [str(e["year"]) for e in stated if e.get("nations") == mx]
+                at_min = [str(e["year"]) for e in stated if e.get("nations") == mn]
+                lines.append(f"  most nations: {mx} in {', '.join(at_max)}; fewest nations: {mn} in {', '.join(at_min)}"
+                             f" (over the {len(stated)} edition(s) that state a nations figure)")
+            missing = [str(e["year"]) for e in rows if not _present(e.get("nations"))]
+            if missing:
+                lines.append(f"  no nations figure stated for: {', '.join(missing)}")
+        if others:
+            lines.append("Also matched (longer names): " + "; ".join(
+                f"{s.get('sport')} – {s.get('name')} ({s.get('season')})" for s in others[:8]))
+        return ToolOutput("\n".join(lines), cited)
+
+    def t_athlete_medals(self, trace: Trace, name=None, year_from=None, year_to=None,
+                         include_team=False) -> ToolOutput:
+        name_words = query_words(name, frozenset())
+        if not name_words:
+            raise ToolError("name is required")
+        y0, y1 = self._years(None, year_from, year_to)
+        params = {"name_words": name_words, "year_from": y0, "year_to": y1}
+        call = trace.tg_query("athlete_medals", "athlete_medals", params)
+        athletes = _rows(call.result, "athletes")
+        medals = _val(call.result, "medals", []) or []
+        placings = _val(call.result, "placings", []) or []
+        matched = _val(call.result, "athletes_matched", 0)
+        if not athletes:
+            return ToolOutput(f"no athlete named {' '.join(name_words)!r} in the graph", status="empty")
+        lines = []
+        if matched > len(athletes):
+            lines.append(f"{matched} athletes match; showing {len(athletes)}. Use the full name.")
+        cited = []
+        for a in sorted(athletes, key=lambda r: r.get("name", "")):
+            mine = sorted((m for m in medals if m["athlete_id"] == a["id"]),
+                          key=lambda m: (m["event_year"], m["title"]))
+            places = sorted((p for p in placings if p["athlete_id"] == a["id"]),
+                            key=lambda p: (p["event_year"], p["title"]))
+            solo = [m for m in mine if not (m["team_size"] > 1 or m["team_event"])]
+            team = [m for m in mine if m["team_size"] > 1 or m["team_event"]]
+            lines.append(f"{a.get('name')}: {len(solo)} medal(s) in individual events, "
+                         f"{len(team)} in team events")
+            for m in solo:
+                lines.append(f"  {m['event_year']} {m['sport']} – {m['event_name']}: {m['colour']} "
+                             f"({m['noc']}) [{m['event_id']}]")
+                cited.append(m["event_id"])
+            if team and not include_team:
+                lines.append(f"  plus {len(team)} medal(s) in team events (relays, team competitions), "
+                             f"not listed; call with include_team=true if the question asks about them")
+                team = []
+            if team:
+                lines.append("  team events (the athlete is one of the names in the medal cell):")
+            for m in team:
+                lines.append(f"    {m['event_year']} {m['sport']} – {m['event_name']}: {m['colour']} "
+                             f"({m['noc'] or 'no NOC stated'}; {m['team_size']} names) [{m['event_id']}]")
+                cited.append(m["event_id"])
+            if places:
+                lines.append("  results-table placings: " + "; ".join(
+                    f"{p['event_year']} {_short_title(p['title']).split(' – ', 1)[-1]}: {p['place']} "
+                    f"({p['noc']}{', ' + p['mark'] if p['mark'] else ''}) [{p['event_id']}]" for p in places))
+                cited += [p["event_id"] for p in places]
+        return ToolOutput("\n".join(lines), cited)
+
+    def t_games_step(self, trace: Trace, year=None, season=None, direction="next", steps=1) -> ToolOutput:
+        y = _int(year)
+        if y is None:
+            raise ToolError("year is required")
+        params = {"year": y, "season": self._season(season) or "Summer",
+                  "direction": "previous" if str(direction).lower().startswith("prev") else "next",
+                  "steps": _int(steps) or 1}
+        call = trace.tg_query("games_step", "games_step", params)
+        reached = _rows(call.result, "reached")
+        editions = sorted(int(r["year"]) for r in _rows(call.result, "editions_in_corpus"))
+        tail = f"{params['season']} Games in the corpus: {', '.join(map(str, editions))}."
+        if not reached:
+            return ToolOutput(f"no {params['direction']} edition {params['steps']} step(s) from "
+                              f"{y} {params['season']} in the corpus. {tail}", status="empty")
+        r = reached[0]
+        return ToolOutput(f"{params['direction']} edition {params['steps']} step(s) from {y} "
+                          f"{params['season']}: {r.get('year')} {r.get('season')} ({r.get('name')}). {tail}")
+
+    # ── documents and text ──────────────────────────────────────────────────
+    def t_read_document(self, trace: Trace, doc_id=None, focus=None, max_tokens=1600, sport=None,
+                        season=None, year=None, event=None) -> ToolOutput:
+        prefix = ""
+        if not doc_id:
+            found = self._resolve_events(trace, "read_document", sport, season, year, event)
+            if not found:
+                return ToolOutput(f"no event article matches event={event!r} sport={sport!r} year={year!r}",
+                                  status="empty")
+            if len(found) > 1:
+                return ToolOutput("several event articles match; pass one doc_id: " + "; ".join(
+                    f"[{e['id']}] {e.get('title')}" for e in found[:10]), [e["id"] for e in found[:10]],
+                    status="empty")
+            doc_id = found[0]["id"]
+            prefix = f"(resolved to [{doc_id}])\n"
+        call = trace.tg_query("read_document", "doc_chunks", {"doc_id": str(doc_id), "max_chunks": 400})
+        docs = _rows(call.result, "doc")
+        chunks = sorted(_rows(call.result, "chunks"), key=lambda c: c.get("ordinal", 0))
+        if not docs:
+            return ToolOutput(f"no document {doc_id}", status="empty")
+        d = docs[0]
+        head = f"[{doc_id}] {d.get('title')} (kind {d.get('kind')}, ~{d.get('approx_tokens')} tokens)"
+        budget_chars = int(_int(max_tokens) or 1600) * 4
+        if sum(len(c.get("text", "")) for c in chunks) <= budget_chars + 400:
+            body = _join_chunks([c["text"] for c in chunks])
+            return ToolOutput(f"{prefix}{head}\n{body}", [doc_id])
+        focus_w = [w for w in query_words(focus, FILLER | _STOP) if len(w) > 1]
+        scored = []
+        for c in chunks:
+            t = fold(c.get("text", ""))
+            present = [w for w in focus_w if re.search(rf"(?<![a-z0-9]){re.escape(w)}(?![a-z0-9])", t)]
+            scored.append((len(present), -c["ordinal"], c))
+        picked = {0}
+        for score, _, c in sorted(scored, key=lambda x: (x[0], x[1]), reverse=True):
+            if score == 0 or sum(len(chunks[i]["text"]) for i in picked) > budget_chars:
+                break
+            picked.add(c["ordinal"])
+        parts = [f"--- passage {i} of {len(chunks)} ---\n{chunks[i]['text']}" for i in sorted(picked)
+                 if i < len(chunks)]
+        return ToolOutput(f"{prefix}{head}; showing the opening and the passages matching the focus "
+                          f"({', '.join(focus_w) or 'none'})\n" + "\n".join(parts), [doc_id])
+
+    def t_text_search(self, trace: Trace, terms=None, kind=None, limit=6) -> ToolOutput:
+        """Passages containing every word given; degrades gracefully when nothing does.
+
+        Words, not phrases: the model tends to pass a sentence as one term, which
+        matches nothing. A `kind` filter that hides every hit is dropped and the
+        search repeated, and if no passage has all the words, TigerGraph's vector
+        index supplies the nearest passages instead, labelled as such.
+        """
+        if isinstance(terms, str):
+            terms = [terms]
+        folded: list[str] = []
+        drop = _STOP | {"the", "a", "an", "of", "in", "at"}
+        for t in terms or []:
+            for w in words(t):
+                if w not in drop and w not in folded:
+                    folded.append(w)
+        if not folded:
+            raise ToolError("terms is required (a few distinctive words)")
+        kind = (kind or "").lower()
+        call = trace.tg_query("text_search", "text_search", {"terms": folded, "kind": kind, "lim": 40})
+        chunks = _rows(call.result, "chunks")
+        note = ""
+        if not chunks and kind:
+            call = trace.tg_query("text_search", "text_search", {"terms": folded, "kind": "", "lim": 40})
+            chunks = _rows(call.result, "chunks")
+            note = f" (nothing of kind {kind}; searched all kinds)"
+        if not chunks:
+            out = self.t_semantic_search(trace, query=" ".join(str(t) for t in terms), kind="", k=5)
+            prefix = f"no passage contains all of {folded}; nearest passages by vector similarity instead:\n"
+            return ToolOutput(prefix + out.text, out.doc_ids, status=out.status)
+        by_doc: dict[str, list[dict]] = defaultdict(list)
+        for c in chunks:
+            by_doc[c["doc_id"]].append(c)
+        ranked = sorted(by_doc.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+        top = ranked[:_int(limit) or 8]
+        lines = [f"{len(by_doc)} document(s) contain all of {folded}{note}"
+                 + (" (first 40 matching passages scanned)" if _val(call.result, "chunks_matched", 0) > 40 else "")]
+        for doc_id, cs in top:
+            c = max(cs, key=lambda x: _window_score(x["text"], folded))
+            lines.append(f"[{doc_id}] {c.get('title')} ({c.get('kind')}): …{_best_window(c['text'], folded)}…")
+        return ToolOutput("\n".join(lines), [d for d, _ in top])
+
+    def t_semantic_search(self, trace: Trace, query=None, kind=None, k=5) -> ToolOutput:
+        if not query:
+            raise ToolError("query is required")
+        from agentic.ingest.vectors import embed_query
+        started, ts = time.perf_counter(), now_iso()
+        qv = embed_query(str(query))
+        trace.local("embed_query", started, ts, model="BAAI/bge-small-en-v1.5", dims=len(qv))
+        k = min(_int(k) or 5, 10)
+        call = trace.tg_query("semantic_search", "vector_search",
+                              {"qv": qv, "k": k, "kind": (kind or "").lower()})
+        hits = _rows(call.result, "hits")
+        dist = _val(call.result, "distances", {}) or {}
+        if not hits:
+            return ToolOutput("no similar passages", status="empty")
+        hits.sort(key=lambda h: dist.get(h["id"], 1.0))
+        lines = [f"{len(hits)} most similar passages to {query!r}" + (f" (kind {kind})" if kind else "")]
+        for h in hits:
+            score = 1.0 - float(dist.get(h["id"], 1.0))
+            lines.append(f"[{h['doc_id']}] {h.get('title')} ({h.get('kind')}, similarity {score:.2f}): "
+                         f"{h['text'][:900]}")
+        return ToolOutput("\n".join(lines), list(dict.fromkeys(h["doc_id"] for h in hits)))
+
+    def t_source_records(self, trace: Trace, event_id=None, athlete=None, terms=None,
+                         published_on=None, sport=None, year=None, event=None) -> ToolOutput:
+        if isinstance(terms, str):
+            terms = [terms]
+        event_ids = [event_id] if event_id else []
+        if not event_id and event:
+            event_ids = [e["id"] for e in self._resolve_events(trace, "source_records", sport, None,
+                                                                 year or 2028, event)][:3]
+            if not event_ids:
+                return ToolOutput(f"no event matches event={event!r}; try athlete or terms",
+                                  status="empty")
+        records: dict[str, dict] = {}
+        for eid in event_ids or [""]:
+            params = {"event_id": eid, "athlete_words": query_words(athlete, frozenset()),
+                      "terms": [fold(t) for t in (terms or []) if fold(t)],
+                      "published_on": (published_on or "").strip()}
+            call = trace.tg_query("source_records", "sources", params)
+            for r in _rows(call.result, "records"):
+                records[r["id"]] = r
+        records = sorted(records.values(), key=lambda r: r.get("published_utc", ""))
+        if not records:
+            return ToolOutput("no source records match "
+                              f"(event {event_ids or '-'}, athlete {athlete or '-'}, terms {terms or '-'}, "
+                              f"published {published_on or '-'})", status="empty")
+        lines = [f"{len(records)} source record(s), oldest first:"]
+        for r in records:
+            about = "; ".join(sorted(r.get("about") or [])) or "no linked event"
+            lines.append(f"[{r['id']}] published {r.get('published_local')} ({r.get('published_utc')}) | "
+                         f"publisher: {r.get('publisher')} | signed/certified/binding: "
+                         f"{'yes' if r.get('is_signed') else 'no'}\n  title: {r.get('title')}\n"
+                         f"  text: {r.get('body')}\n  about: {about}")
+        return ToolOutput("\n".join(lines), [r["id"] for r in records])
+
+    # ── films and people ─────────────────────────────────────────────────────
+    def t_find_films(self, trace: Trace, title=None, person=None, role="director", year_from=None,
+                     year_to=None, sort_by="year") -> ToolOutput:
+        y0, y1 = self._years(None, year_from, year_to)
+        params = {"title_words": query_words(title, frozenset({"the", "a", "an", "film"})),
+                  "person_words": query_words(person, frozenset()),
+                  "role": "actor" if str(role).lower().startswith(("act", "star")) else "director",
+                  "year_from": y0, "year_to": y1, "lim": 60}
+        if not params["title_words"] and not params["person_words"]:
+            raise ToolError("give a title or a person")
+        call = trace.tg_query("find_films", "find_films", params)
+        films = _rows(call.result, "films")
+        if not films:
+            return ToolOutput(f"no film article matches {params}", status="empty")
+        key = (sort_by or "year").lower()
+
+        def sort_key(f):
+            if key.startswith("ratio"):
+                return -(f.get("ratio_low") or 0)
+            if key in ("gross", "budget"):
+                return -(f.get(f"{key}_low") or 0)
+            return f.get("year") or 0
+        films.sort(key=sort_key)
+        lines = [f"{len(films)} film article(s); sorted by {key}"]
+        for f in films:
+            ratio = "gross/budget not computable (missing figure or different currencies)"
+            lo, hi = f.get("ratio_low") or 0, f.get("ratio_high") or 0
+            if lo > 0:
+                ratio = (f"gross/budget = {lo:.2f}" if abs(hi - lo) < 0.005 else
+                         f"gross/budget = {lo:.2f} to {hi:.2f} (a figure is a range)")
+            directors = ", ".join(sorted(f.get("directors") or [])) or "?"
+            lines.append(f"[{f['id']}] {f.get('title')} (released {f.get('released') or 'not stated'}; "
+                         f"dir. {directors}) | budget {f.get('budget') or 'not stated'} | "
+                         f"gross {f.get('gross') or 'not stated'} | {ratio}")
+        return ToolOutput("\n".join(lines), [f["id"] for f in films])
+
+    def t_person_info(self, trace: Trace, name=None) -> ToolOutput:
+        name_words = query_words(name, frozenset())
+        if not name_words:
+            raise ToolError("name is required")
+        call = trace.tg_query("person_info", "person_info", {"name_words": name_words})
+        persons = _rows(call.result, "persons")
+        if not persons:
+            return ToolOutput(f"no person named {' '.join(name_words)!r} in the graph", status="empty")
+        lines, cited = [], []
+        for p in persons:
+            doc = p.get("doc_id")
+            head = f"{p.get('name')}" + (f" [{doc}] has an article" if _present(doc) else " (no article of their own)")
+            lines.append(head)
+            if p.get("directed"):
+                lines.append("  directed: " + "; ".join(_tag_films(p["directed"])))
+                cited += [x.split(" = ")[0] for x in p["directed"]]
+            if p.get("starred"):
+                lines.append("  starred in: " + "; ".join(_tag_films(p["starred"])))
+            if p.get("terms"):
+                lines.append(f"  office terms in graph: {p['terms']} (use office_terms)")
+            if _present(p.get("infobox")):
+                lines.append("  infobox: " + str(p["infobox"])[:1500].replace("\n", " ; "))
+            if _present(doc):
+                cited.append(doc)
+        return ToolOutput("\n".join(lines), cited)
+
+    def t_office_terms(self, trace: Trace, name=None, office=None) -> ToolOutput:
+        name_words = query_words(name, frozenset())
+        if not name_words:
+            raise ToolError("name is required")
+        office_words = [w for w in query_words(office, frozenset({"the", "of", "a", "an"}))
+                        if not re.fullmatch(r"\d+(st|nd|rd|th)", w)]
+        call = trace.tg_query("office_terms", "office_terms",
+                              {"name_words": name_words, "office_words": office_words})
+        terms = _rows(call.result, "terms")
+        neighbours = _rows(call.result, "neighbour_terms")
+        if not terms:
+            persons = _rows(call.result, "persons")
+            who = ", ".join(p.get("name", "") for p in persons) or "nobody"
+            return ToolOutput(f"no office terms for {' '.join(name_words)!r}"
+                              + (f" matching office {' '.join(office_words)!r}" if office_words else "")
+                              + f" (persons matched: {who})", status="empty")
+        lines = ["Terms of the person asked about:"]
+        cited = []
+        for t in sorted(terms, key=lambda t: (t.get("holder", ""), t.get("start_iso") or "")):
+            lines.append("  " + _term_line(t))
+            cited.append(t["doc_id"])
+        if neighbours:
+            lines.append("Same office, held by their predecessors/successors (from those people's articles):")
+            for t in sorted(neighbours, key=lambda t: (t.get("holder", ""), t.get("start_iso") or "")):
+                lines.append("  " + _term_line(t))
+                cited.append(t["doc_id"])
+        totals = _val(call.result, "total_days", {}) or {}
+        counts = _val(call.result, "term_count", {}) or {}
+        if totals:
+            lines.append("Total time per holder and office (summed in the database):")
+            for k in sorted(totals):
+                days = totals[k]
+                lines.append(f"  {k}: {counts.get(k, '?')} term(s), {days} days ≈ {days / 365.2425:.2f} years")
+        return ToolOutput("\n".join(lines), list(dict.fromkeys(cited)))
+
+
+_STOP = frozenset({"why", "how", "what", "who", "when", "was", "were", "is", "are", "did", "does",
+                   "do", "and", "or", "to", "for", "on", "with", "after", "before", "by", "from",
+                   "his", "her", "their", "its", "it", "this", "that", "as", "be", "been", "according",
+                   "corpus", "happened", "explain"})
+
+
+def _join_chunks(texts: list[str]) -> str:
+    """Rejoin overlapping chunks: drop the start of each chunk that repeats the previous tail."""
+    if not texts:
+        return ""
+    out = texts[0]
+    for t in texts[1:]:
+        cut = 0
+        for size in range(min(len(t), 600), 20, -1):
+            if out.endswith(t[:size]):
+                cut = size
+                break
+        out += t[cut:]
+    return out
+
+
+def _window_score(text: str, terms: list[str], size: int = 500) -> tuple[int, int, int]:
+    """(distinct search words, in prose?, start) of the best window in a text.
+
+    Ties go to prose over the infobox: a name appears in both, and the reason
+    or the context a question asks about is in the prose.
+    """
+    folded = fold(text)
+    hits = sorted((m.start(), t) for t in terms for m in re.finditer(re.escape(t), folded))
+    if not hits:
+        return (0, 0, 0)
+    box_end = folded.find("\n\n") if folded.startswith("[infobox") else -1
+    best = (0, 0, 0)
+    for start, _ in hits:
+        inside = {t for pos, t in hits if start - size // 3 <= pos < start + 2 * size // 3}
+        best = max(best, (len(inside), int(start > box_end), start))
+    return best
+
+
+def _best_window(text: str, terms: list[str], size: int = 500) -> str:
+    """The stretch of text where the most distinct search words occur together."""
+    _, _, start = _window_score(text, terms, size)
+    lo = max(0, start - size // 3)
+    return text[lo: lo + size].replace("\n", " ")
+
+
+def _snippet(text: str, term: str, before: int = 220, after: int = 380) -> str:
+    i = fold(text).find(term)
+    i = max(i, 0)
+    return text[max(0, i - before): i + after].replace("\n", " ")
+
+
+def _tag_films(items) -> list[str]:
+    out = []
+    for x in sorted(items, key=lambda s: s.split(" = ", 1)[-1]):
+        doc, _, rest = x.partition(" = ")
+        out.append(f"{rest.replace('(-1)', '(year not stated)')} [{doc}]")
+    return out
+
+
+def _term_line(t: dict) -> str:
+    office = t.get("office") or "office not named"
+    if not t.get("office_stated"):
+        office += " (office inferred: the infobox block continues the office named above it)"
+    span = f"{t.get('term_start') or '?'} – {t.get('term_end') or 'no end date stated'}"
+    if _present(t.get("duration")):
+        span += f" ({t['duration']})"
+    return (f"[{t.get('doc_id')}] {t.get('holder')} — {office} | {span} | predecessor: "
+            f"{t.get('predecessor') or 'not stated'} | successor: {t.get('successor') or 'not stated'}")
+
+
+TOOL_NAMES = sorted(n[2:] for n in dir(Tools) if n.startswith("t_"))

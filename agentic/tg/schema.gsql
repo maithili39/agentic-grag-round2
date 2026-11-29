@@ -1,0 +1,105 @@
+// Round 2 property graph. Applied by agentic/tg/load.py, which substitutes
+// {graph} and {dim}. Two schema-change jobs because a vector attribute cannot be
+// added in the job that creates its vertex type.
+//
+// Conventions shared with the loader and the queries:
+//   * An absent INT is -1 and an absent STRING is "": TigerGraph has no NULL
+//     for a primitive attribute, and every query excludes the sentinel, so a
+//     missing nations figure can never win a "fewest nations" comparison.
+//   * `words` attributes hold the folded words of a name padded with spaces
+//     (" men 100 metre "), so `LIKE "% men %"` is a whole-word test and "men"
+//     never matches inside "women". See agentic/text.py.
+//   * Every edge has a declared reverse (rev_<NAME>) so traversals can start
+//     from either end.
+
+USE GRAPH {graph}
+
+CREATE SCHEMA_CHANGE JOB build_r2 FOR GRAPH {graph} {
+
+  // ── documents and the vector store ───────────────────────────────────────
+  ADD VERTEX Doc (PRIMARY_ID id STRING, title STRING, kind STRING, synthetic BOOL,
+                  approx_tokens INT, infobox STRING) WITH primary_id_as_attribute="true";
+  ADD VERTEX Chunk (PRIMARY_ID id STRING, doc_id STRING, ordinal INT, title STRING,
+                    kind STRING, text STRING, text_fold STRING) WITH primary_id_as_attribute="true";
+
+  // ── Olympic events ────────────────────────────────────────────────────────
+  ADD VERTEX Games (PRIMARY_ID id STRING, year INT, season STRING, name STRING)
+    WITH primary_id_as_attribute="true";
+  ADD VERTEX Sport (PRIMARY_ID id STRING, name STRING, words STRING)
+    WITH primary_id_as_attribute="true";
+  ADD VERTEX Venue (PRIMARY_ID id STRING, name STRING) WITH primary_id_as_attribute="true";
+  ADD VERTEX Nation (PRIMARY_ID id STRING) WITH primary_id_as_attribute="true";
+  // One vertex per event across editions ("Athletics, Summer, men 100 metre"):
+  // what makes "the same event at more than one Games" a two-hop query.
+  ADD VERTEX EventSeries (PRIMARY_ID id STRING, sport STRING, season STRING, name STRING,
+                          words STRING) WITH primary_id_as_attribute="true";
+  ADD VERTEX Event (PRIMARY_ID id STRING, title STRING, sport STRING, event_name STRING,
+                    words STRING, games_id STRING, year INT, season STRING, venue STRING,
+                    date_raw STRING, competitors INT, teams INT, nations INT, win_value STRING,
+                    gold STRING, gold_noc STRING, gold2 STRING, gold2_noc STRING,
+                    silver STRING, silver_noc STRING, silver2 STRING, silver2_noc STRING,
+                    bronze STRING, bronze_noc STRING, bronze2 STRING, bronze2_noc STRING,
+                    synthetic BOOL, team_event BOOL, series_id STRING)
+    WITH primary_id_as_attribute="true";
+  ADD VERTEX Athlete (PRIMARY_ID id STRING, name STRING, words STRING)
+    WITH primary_id_as_attribute="true";
+
+  // ── films and people ─────────────────────────────────────────────────────
+  ADD VERTEX Film (PRIMARY_ID id STRING, title STRING, words STRING, released STRING, year INT,
+                   budget STRING, gross STRING, budget_low DOUBLE, budget_high DOUBLE,
+                   budget_currency STRING, gross_low DOUBLE, gross_high DOUBLE,
+                   gross_currency STRING, runtime STRING, country STRING)
+    WITH primary_id_as_attribute="true";
+  ADD VERTEX Person (PRIMARY_ID id STRING, name STRING, words STRING, doc_id STRING)
+    WITH primary_id_as_attribute="true";
+  ADD VERTEX OfficeTerm (PRIMARY_ID id STRING, holder STRING, office STRING, office_key STRING,
+                         office_stated BOOL, seq INT, term_start STRING, term_end STRING,
+                         start_iso STRING, end_iso STRING, days INT, duration STRING,
+                         predecessor STRING, successor STRING, doc_id STRING)
+    WITH primary_id_as_attribute="true";
+
+  // ── LA 2028 source records ───────────────────────────────────────────────
+  ADD VERTEX SourceRecord (PRIMARY_ID id STRING, title STRING, publisher STRING,
+                           published_local STRING, published_utc STRING, is_signed BOOL,
+                           body STRING, text_fold STRING)
+    WITH primary_id_as_attribute="true";
+
+  // ── edges ────────────────────────────────────────────────────────────────
+  ADD DIRECTED EDGE HAS_CHUNK (FROM Doc, TO Chunk) WITH REVERSE_EDGE="rev_HAS_CHUNK";
+  ADD DIRECTED EDGE DESCRIBES (FROM Doc, TO Event | FROM Doc, TO Film | FROM Doc, TO Person
+                               | FROM Doc, TO SourceRecord) WITH REVERSE_EDGE="rev_DESCRIBES";
+  ADD DIRECTED EDGE AT_GAMES (FROM Event, TO Games) WITH REVERSE_EDGE="rev_AT_GAMES";
+  ADD DIRECTED EDGE IN_SPORT (FROM Event, TO Sport) WITH REVERSE_EDGE="rev_IN_SPORT";
+  ADD DIRECTED EDGE IN_SERIES (FROM Event, TO EventSeries) WITH REVERSE_EDGE="rev_IN_SERIES";
+  ADD DIRECTED EDGE HELD_AT (FROM Event, TO Venue) WITH REVERSE_EDGE="rev_HELD_AT";
+  // DISCRIMINATOR: one event can link the same pair twice (a nation with gold
+  // and bronze in one event; an athlete listed twice in a results table).
+  // Without it TigerGraph keeps one edge per pair and the medal count drops.
+  ADD DIRECTED EDGE MEDAL (FROM Event, TO Athlete, DISCRIMINATOR(medal STRING), noc STRING,
+                           team_size INT)
+    WITH REVERSE_EDGE="rev_MEDAL";
+  ADD DIRECTED EDGE PLACED (FROM Event, TO Athlete, DISCRIMINATOR(place STRING), noc STRING,
+                            mark STRING)
+    WITH REVERSE_EDGE="rev_PLACED";
+  ADD DIRECTED EDGE WON_BY_NATION (FROM Event, TO Nation, DISCRIMINATOR(medal STRING))
+    WITH REVERSE_EDGE="rev_WON_BY_NATION";
+  ADD DIRECTED EDGE NEXT_EDITION (FROM Games, TO Games, gap_years INT)
+    WITH REVERSE_EDGE="rev_NEXT_EDITION";
+  ADD DIRECTED EDGE DIRECTED_BY (FROM Film, TO Person) WITH REVERSE_EDGE="rev_DIRECTED_BY";
+  ADD DIRECTED EDGE STARRING (FROM Film, TO Person) WITH REVERSE_EDGE="rev_STARRING";
+  ADD DIRECTED EDGE HELD_TERM (FROM Person, TO OfficeTerm) WITH REVERSE_EDGE="rev_HELD_TERM";
+  ADD DIRECTED EDGE TERM_PREDECESSOR (FROM OfficeTerm, TO Person)
+    WITH REVERSE_EDGE="rev_TERM_PREDECESSOR";
+  ADD DIRECTED EDGE TERM_SUCCESSOR (FROM OfficeTerm, TO Person)
+    WITH REVERSE_EDGE="rev_TERM_SUCCESSOR";
+  ADD DIRECTED EDGE ABOUT (FROM SourceRecord, TO Event, via STRING) WITH REVERSE_EDGE="rev_ABOUT";
+  ADD DIRECTED EDGE MENTIONS (FROM SourceRecord, TO Athlete) WITH REVERSE_EDGE="rev_MENTIONS";
+}
+
+RUN SCHEMA_CHANGE JOB build_r2
+
+CREATE SCHEMA_CHANGE JOB add_chunk_vector FOR GRAPH {graph} {
+  ALTER VERTEX Chunk ADD VECTOR ATTRIBUTE emb(DIMENSION={dim}, METRIC="COSINE");
+}
+
+RUN SCHEMA_CHANGE JOB add_chunk_vector

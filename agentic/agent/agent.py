@@ -1,0 +1,255 @@
+"""The agent loop: plan, act on TigerGraph, evaluate, answer.
+
+    plan        the model reads the question and calls `query_graph` with every
+                tool call it expects to need (one LLM call)
+    act         the calls run against TigerGraph, each query a trace step
+    evaluate    the model reads the results and either calls `query_graph`
+                again or calls `final_answer`
+    check       a deterministic step keeps only citations the tools actually
+                returned and refuses an "answered" status with no evidence
+
+The model gathers evidence through one function, `query_graph(calls)`, and
+signals that it is done by replying with the answer as labelled text (STATUS,
+ANSWER, EXPLANATION, CITATIONS). At most MAX_LLM_CALLS model calls are made; on
+the last one no function is offered, so every question ends with an answer or
+an explicit statement of what is missing.
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Any
+
+from agentic.agent.prompt import FORCE_FINAL, RESULTS_TAIL, system_prompt
+from agentic.agent.tools import TOOL_NAMES, Tools
+from agentic.agent.trace import Trace
+from agentic.llm import LLM, TOO_LARGE
+from agentic.tg.client import TG, now_iso
+
+MAX_LLM_CALLS = 5          # model calls that produced a function call
+MAX_REJECTED = 4           # extra attempts for generations the provider rejected
+REJECTED = "no usable call or answer in the reply (or rejected by the provider); retried with the next seed"
+MAX_CALLS_PER_ROUND = 5
+MAX_RESULT_CHARS = 7000
+# Evidence carried into one call. The provider's free tier refuses a request
+# whose input plus output cap exceeds 8,000 tokens; the system prompt is about
+# 2,400 tokens and the output cap 2,000, which leaves roughly this much text.
+EVIDENCE_CHARS = 12_000
+STATUSES = ("answered", "partial", "not_in_corpus")
+
+QUERY_GRAPH = {"type": "function", "function": {
+    "name": "query_graph",
+    "description": "Run graph tools (see the TOOLS list) against TigerGraph. All calls run together; "
+                   "a call cannot use ids from another call in the same batch.",
+    "parameters": {"type": "object", "properties": {"calls": {
+        "type": "array", "maxItems": MAX_CALLS_PER_ROUND,
+        "items": {"type": "object", "properties": {
+            "tool": {"type": "string", "enum": TOOL_NAMES},
+            "args": {"type": "object"}}, "required": ["tool", "args"]}}},
+        "required": ["calls"]}}}
+
+def parse_calls(obj: dict) -> list[dict]:
+    """Graph tool calls from `query_graph` arguments, tolerating common shapes."""
+    raw = obj.get("calls", obj.get("tool_calls"))
+    if raw is None and ("tool" in obj or "name" in obj):
+        raw = [obj]
+    if isinstance(raw, dict):
+        raw = [raw]
+    calls = []
+    for c in raw or []:
+        if not isinstance(c, dict):
+            continue
+        if isinstance(c.get("function"), dict):
+            c = c["function"]
+        name = c.get("tool") or c.get("name")
+        args = c.get("args", c.get("arguments", c.get("parameters", {})))
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except json.JSONDecodeError:
+                args = {}
+        if name:
+            calls.append({"tool": str(name), "args": args if isinstance(args, dict) else {}})
+    return calls
+
+
+_LABEL = re.compile(r"^\s*\**\s*(STATUS|ANSWER|EXPLANATION|CITATIONS)\s*\**\s*:\s*\**", re.I | re.M)
+
+
+def parse_final(text: str) -> dict | None:
+    """The labelled plain-text final answer (STATUS/ANSWER/EXPLANATION/CITATIONS)."""
+    if not text:
+        return None
+    marks = list(_LABEL.finditer(text))
+    fields: dict[str, str] = {}
+    for m, nxt in zip(marks, marks[1:] + [None], strict=False):
+        fields.setdefault(m.group(1).lower(), text[m.end(): nxt.start() if nxt else len(text)].strip())
+    if "status" not in fields or "answer" not in fields:
+        try:
+            obj = json.loads(text[text.index("{"): text.rindex("}") + 1])
+        except (ValueError, json.JSONDecodeError):
+            return None
+        obj = obj.get("final", obj) if isinstance(obj, dict) else {}
+        return obj if isinstance(obj, dict) and "status" in obj else None
+    status = re.sub(r"[^a-z_]", "", fields["status"].lower().replace(" ", "_").split("|")[0])
+    cites = re.findall(r"(?:SYN-LA28-S?\d+|Q\d+)", fields.get("citations", ""))
+    return {"status": status, "answer": fields["answer"], "explanation": fields.get("explanation", ""),
+            "citations": cites}
+
+
+def _arguments(call: dict) -> dict:
+    try:
+        value = json.loads(call.get("arguments") or "{}")
+        return value if isinstance(value, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+class Agent:
+    def __init__(self, tg: TG, llm: LLM, tools: Tools, run_id: str):
+        self.tg, self.llm, self.tools, self.run_id = tg, llm, tools, run_id
+        if not tools.sports:
+            tools.load_vocabulary()
+        self.system = system_prompt(tools.vocabulary_text())
+
+    def answer(self, qid: str, question: str, observer=None) -> dict[str, Any]:
+        """Each model call is one self-contained turn: the system prompt, then the
+        question with every result gathered so far. (gpt-oss on Groq calls
+        functions reliably on a first turn and unreliably after `tool` messages,
+        so the conversation is folded into one message rather than replayed.)"""
+        started = time.perf_counter()
+        trace = Trace(self.tg, qid, self.run_id)
+        trace.observer = observer
+        evidence: list[str] = []
+        rounds: list[str] = []
+        final: dict | None = None
+        notice = ""
+        attempt = 0  # seed offset; advances only after a rejected generation
+        budget = EVIDENCE_CHARS
+
+        for _ in range(MAX_LLM_CALLS + MAX_REJECTED):
+            calls_made = sum(1 for s in trace.steps if "input_tokens" in s and s.get("note") != REJECTED)
+            if calls_made >= MAX_LLM_CALLS:
+                break
+            last = calls_made == MAX_LLM_CALLS - 1
+            ts = now_iso()
+            completion = self.llm.complete(
+                [{"role": "system", "content": self.system},
+                 {"role": "user", "content": self._turn(question, rounds, last, notice, budget)}],
+                tools=None if last else [QUERY_GRAPH], tool_choice="auto", seed_offset=attempt,
+                rejections_ok=True)
+            stage = "plan" if not rounds else "llm_review"
+            calls = []
+            if completion.tool_calls and completion.tool_calls[0]["name"] == "query_graph":
+                calls = parse_calls(_arguments(completion.tool_calls[0]))[:MAX_CALLS_PER_ROUND]
+            answer = None if calls else parse_final(completion.text)
+
+            if answer is not None:
+                if not rounds and not last:
+                    # An answer before any lookup could only come from the
+                    # model's own memory; it is refused.
+                    trace.llm("plan", completion, ts, note="answered before querying; refused")
+                    notice = "Your previous reply answered without querying the graph. Call query_graph first."
+                    continue
+                trace.llm("llm_answer", completion, ts)
+                final = answer
+                break
+            if completion.finish_reason == TOO_LARGE:
+                budget = int(budget * 0.6)
+                trace.llm(stage, completion, ts, note=f"request too large; evidence cut to {budget} chars")
+                continue
+            if not calls:
+                trace.llm(stage, completion, ts, note=REJECTED, raw=(completion.text or "")[:300])
+                attempt += 1
+                continue
+
+            trace.llm(stage, completion, ts, requested=calls)
+            notice = ""
+            blocks = []
+            for c in calls:
+                out = self.tools.run(c["tool"], c["args"], trace)
+                evidence += out.doc_ids
+                text = out.text if len(out.text) <= MAX_RESULT_CHARS else (
+                    out.text[:MAX_RESULT_CHARS] + "\n… (result truncated; narrow the call to see the rest)")
+                shown = ", ".join(f"{k}={v}" for k, v in c["args"].items())
+                blocks.append(f"{c['tool']}({shown}) -> {out.status}\n{text}")
+            rounds.append("\n\n".join(blocks) or "no valid calls")
+
+        record = self._finalise(qid, final, evidence, trace)
+        record["latency_ms"] = round((time.perf_counter() - started) * 1000)
+        record["trace"] = trace.steps
+        return record
+
+    @staticmethod
+    def _turn(question: str, rounds: list[str], last: bool, notice: str,
+              budget: int = EVIDENCE_CHARS) -> str:
+        parts = [f"Question: {question}"]
+        # Rounds share the budget: a short round keeps all of its text and
+        # leaves the rest to the others; a long one is cut from its end.
+        kept = list(rounds)
+        if sum(map(len, kept)) > budget:
+            # Water-filling: the largest share every round can have so the total fits.
+            lengths = sorted(len(b) for b in kept)
+            left, share = budget, 0
+            for i, n in enumerate(lengths):
+                even = left // (len(lengths) - i)
+                if n <= even:
+                    left -= n
+                    continue
+                share = even
+                break
+            kept = [b if len(b) <= share or share == 0 and len(b) <= budget else
+                    b[:share] + "\n… (cut to fit the request size)" for b in kept]
+        for n, block in enumerate(kept, 1):
+            parts.append(f"Results of round {n}:\n\n{block}")
+        if notice:
+            parts.append(notice)
+        if last:
+            parts.append(FORCE_FINAL)
+        elif rounds:
+            parts.append(RESULTS_TAIL)
+        else:
+            parts.append("Plan the calls needed and call query_graph.")
+        return "\n\n".join(parts)
+
+    def _finalise(self, qid: str, final: dict | None, evidence: list[str], trace: Trace) -> dict:
+        """Deterministic, question-agnostic checks on the model's final answer."""
+        started, ts = time.perf_counter(), now_iso()
+        notes = []
+        if final is None:
+            final = {"status": "not_in_corpus", "answer": "not_in_corpus",
+                     "explanation": "The agent did not reach an answer within its step budget.",
+                     "citations": []}
+            notes.append("no final answer from the model; reported as not established")
+        status = str(final.get("status", "")).strip().lower().replace(" ", "_")
+        if status not in STATUSES:
+            notes.append(f"status {status!r} normalised to 'answered'")
+            status = "answered"
+        seen = set(evidence)
+        cited = [str(c).strip("[] ") for c in (final.get("citations") or []) if c]
+        kept = list(dict.fromkeys(c for c in cited if c in seen))
+        dropped = [c for c in cited if c not in seen]
+        if dropped:
+            notes.append(f"dropped citations no tool returned: {dropped}")
+        if status != "not_in_corpus" and not seen:
+            notes.append("no tool returned any evidence; status set to not_in_corpus")
+            status = "not_in_corpus"
+        answer = final.get("answer")
+        if str(answer).strip().strip(".").lower() == "not_in_corpus" and status != "not_in_corpus":
+            notes.append(f"answer text is not_in_corpus; status {status!r} set to match")
+            status = "not_in_corpus"
+        if status == "not_in_corpus":
+            answer = "not_in_corpus"
+        elif answer in (None, ""):
+            answer = ""
+        trace.local("answer_check", started, ts, citations_kept=len(kept), notes=notes)
+        return {
+            "qid": qid,
+            "status": status,
+            "answer": answer,
+            "explanation": str(final.get("explanation") or "").strip(),
+            "citations": kept,
+            "input_tokens": trace.input_tokens,
+            "output_tokens": trace.output_tokens,
+        }
