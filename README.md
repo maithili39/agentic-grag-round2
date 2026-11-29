@@ -93,6 +93,13 @@ cp .env.example .env        # set GROQ_API_KEY; TigerGraph defaults are for the 
 ./build.sh /path/to/corpus.jsonl
 ```
 
+**Windows:** run both scripts from WSL 2 (Ubuntu). Use Docker Desktop with the WSL 2
+backend and turn on *Settings → Resources → WSL integration* for the distro. TigerGraph
+needs more memory than WSL's default (half the RAM): on an 8 GB machine, put
+`[wsl2]` / `memory=6GB` / `swap=8GB` in `%USERPROFILE%\.wslconfig`, then run `wsl --shutdown`.
+Measured on a 4-core-class laptop (i5-1235U, 6 GB to WSL), with the embedding cache present:
+`build.sh` takes about 14 minutes, most of it starting TigerGraph and installing the queries.
+
 `build.sh` makes `.venv` match the lock exactly (`uv sync --frozen` from `uv.lock`, or
 pip from `requirements.lock`, its exported copy, when `uv` is absent), starts TigerGraph
 (`docker-compose.yml`, image `tigergraph/community:4.2.5`), builds the graph,
