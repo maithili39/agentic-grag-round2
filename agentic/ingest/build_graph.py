@@ -331,27 +331,42 @@ def link_sources(g: Graph, sources: list[tuple[dict, dict]], athletes_by_games: 
     stats: Counter = Counter()
     for doc, meta in sources:
         text_words = words(f"{doc['title']} {meta['publisher']} {meta['body']}")
+        present = set(text_words)
         years = {meta["pub_year"], meta["pub_year"] - 1}
         pool = [e for e in events if e["year"] in years]
 
+        # All candidate events whose name the record contains.
+        by_name = [e for e in pool if _contains(text_words, words(e["event_name"]))]
+
+        def distinctive_sport_word(e: dict, by_name=by_name, present=present) -> bool:
+            # A word of this event's sport that no other sport sharing the
+            # event's name has: "table" picks table tennis among the sports
+            # with a "men's singles" (badminton, tennis, table tennis).
+            rivals = {x["sport"] for x in by_name if x["event_name"] == e["event_name"]} - {e["sport"]}
+            rival_words = {w for s in rivals for w in words(s)}
+            return any(w in present and w not in rival_words for w in words(e["sport"]))
+
         named = []
-        for e in pool:
+        for e in by_name:
             name_w = words(e["event_name"])
-            if not _contains(text_words, name_w):
-                continue
             # A name made only of generic words ("Women's individual", "Men's
             # singles") is shared across sports; it identifies an event only
-            # when the record also names that event's sport or venue.
+            # when the record also names that event's sport or venue, or a word
+            # of its sport that no rival sport has.
             generic = set(name_w) <= {"men", "women", "mixed", "open", "individual", "team",
                                       "singles", "doubles"}
             if generic and not (_contains(text_words, words(e["sport"])) or
-                                (e.get("venue") and _contains(text_words, words(e["venue"])))):
+                                (e.get("venue") and _contains(text_words, words(e["venue"]))) or
+                                distinctive_sport_word(e)):
                 continue
             named.append(e)
         if len(named) > 1:
             by_sport = [e for e in named if _contains(text_words, words(e["sport"]))]
             by_venue = [e for e in named if e.get("venue") and _contains(text_words, words(e["venue"]))]
             named = by_sport or by_venue or named
+            if len(named) > 1:
+                # Events sharing a venue and a name: a distinctive sport word decides.
+                named = [e for e in named if distinctive_sport_word(e)] or named
             if len(named) > 1:
                 # Prefer the most specific name: "men's 10,000 metres" over a
                 # shorter name that is a prefix of it.
@@ -372,6 +387,18 @@ def link_sources(g: Graph, sources: list[tuple[dict, dict]], athletes_by_games: 
             for (etype, _st, src, _dt, dst, _), _row in list(g.edges.items()):
                 if etype == "MEDAL" and dst in mentioned and src in {e["id"] for e in pool}:
                     about.setdefault(src, "medallist")
+        if not about:
+            # A record that names a sport and a medallist's surname, even in the
+            # plural or possessive ("Two Tursunovs on the archery podiums"), is
+            # about that medallist's events in that sport.
+            stems = {w[:-1] if w.endswith("s") and len(w) > 4 else w for w in present}
+            for e in pool:
+                if not _contains(text_words, words(e["sport"])):
+                    continue
+                for colour in ("gold", "silver", "bronze", "gold2", "silver2", "bronze2"):
+                    surname = words(e.get(colour) or "")[-1:]
+                    if surname and len(surname[0]) > 3 and (surname[0] in present or surname[0] in stems):
+                        about.setdefault(e["id"], "sport_and_surname")
         for eid, via in sorted(about.items()):
             g.edge("ABOUT", "SourceRecord", doc["doc_id"], "Event", eid, via=via)
             stats[via] += 1
@@ -380,11 +407,22 @@ def link_sources(g: Graph, sources: list[tuple[dict, dict]], athletes_by_games: 
     return stats
 
 
+_MONTHS = ("January February March April May June July August September October November "
+           "December").split()
+
+
+def written_date(iso_local: str) -> str:
+    """ "2028-07-28 09:00 PDT" -> "28 July 2028", the way questions name a date."""
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", iso_local or "")
+    return f"{int(m.group(3))} {_MONTHS[int(m.group(2)) - 1]} {m.group(1)}" if m else ""
+
+
 def add_source(g: Graph, doc: dict, meta: dict) -> None:
     g.vertex("SourceRecord", doc["doc_id"], title=doc["title"], publisher=meta["publisher"],
              published_local=meta["published_local"], published_utc=meta["published_utc"],
              is_signed=meta["signed"], body=meta["body"],
-             text_fold=fold(f"{doc['title']} {meta['publisher']} {meta['body']}"))
+             text_fold=fold(f"{doc['title']} {meta['publisher']} {meta['body']} "
+                            f"published {written_date(meta['published_local'])}"))
     g.edge("DESCRIBES", "Doc", doc["doc_id"], "SourceRecord", doc["doc_id"])
 
 

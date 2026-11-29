@@ -6,7 +6,9 @@
 # For each repeat: ./run.sh into <dir>/rep<N>/, then the fact-by-fact grader
 # (agentic/eval/judge.py). Finally one report over all repeats: accuracy by
 # question style, status agreement, citation and retrieval recall, failure
-# tags, run-to-run stability and cost (agentic/eval/report.py). Reruns resume.
+# tags, run-to-run stability and cost (agentic/eval/report.py). Reruns resume:
+# a run that stops early (e.g. on the LLM provider's quota) exits non-zero and
+# stops the script, and the same command continues where it stopped.
 set -euo pipefail
 IN="$(realpath "${1:?usage: ./eval.sh questions.jsonl out_dir [repeats]}")"
 OUT="$(realpath -m "${2:?usage: ./eval.sh questions.jsonl out_dir [repeats]}")"

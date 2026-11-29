@@ -24,6 +24,7 @@ CREATE OR REPLACE QUERY find_events(
   SumAccum<INT> @key;
   MaxAccum<INT> @@max_value;
   MinAccum<INT> @@min_value;
+  SetAccum<STRING> @sources;
 
   Ev = {Event.*};
   R = SELECT e FROM Ev:e
@@ -52,6 +53,12 @@ CREATE OR REPLACE QUERY find_events(
   ELSE
     Out = SELECT e FROM R:e WHERE e.@key >= 0 ORDER BY e.@key DESC, e.year ASC LIMIT lim;
   END;
+  // The graph neighbourhood that matters for disputed facts: the source
+  // records ABOUT each event, so a result never hides that they exist.
+  X = SELECT s FROM Out:e -(<ABOUT)- SourceRecord:s
+      ACCUM e.@sources += (s.id + " | " + s.published_local + " | " + s.publisher + " | "
+                           + (CASE WHEN s.is_signed THEN "signed" ELSE "unsigned" END) + " | "
+                           + s.title + " | " + s.body);
 
   PRINT R.size() AS matched, V.size() AS with_value,
         @@max_value AS max_value, @@min_value AS min_value;
@@ -187,6 +194,7 @@ CREATE OR REPLACE QUERY athlete_medals(
   SumAccum<INT> @hits;
   ListAccum<MedalRow> @@medals;
   ListAccum<PlaceRow> @@placings;
+  SetAccum<STRING> @@mentioned_in;
 
   Ath = {Athlete.*};
   A = SELECT a FROM Ath:a
@@ -204,10 +212,17 @@ CREATE OR REPLACE QUERY athlete_medals(
   P = SELECT e FROM A:a -(<PLACED:p)- Event:e
       WHERE e.year >= year_from AND e.year <= year_to
       ACCUM @@placings += PlaceRow(a.id, a.name, e.id, e.title, e.year, p.place, p.noc, p.mark);
+  // Source records that MENTION the athlete (scoreboards, decisions, posts).
+  Srcs = SELECT s FROM A:a -(<MENTIONS)- SourceRecord:s
+         ACCUM @@mentioned_in += (a.name + " | " + s.id + " | " + s.published_local + " | "
+                                  + s.publisher + " | "
+                                  + (CASE WHEN s.is_signed THEN "signed" ELSE "unsigned" END) + " | "
+                                  + s.title + " | " + s.body);
   PRINT athletes_matched AS athletes_matched;
   PRINT A[A.name] AS athletes;
   PRINT @@medals AS medals;
   PRINT @@placings AS placings;
+  PRINT @@mentioned_in AS source_records;
 }
 
 CREATE OR REPLACE QUERY games_step(
@@ -234,17 +249,28 @@ CREATE OR REPLACE QUERY games_step(
 }
 
 CREATE OR REPLACE QUERY doc_chunks(STRING doc_id, INT max_chunks = 400) FOR GRAPH {graph} SYNTAX v2 {
+  SetAccum<STRING> @@sources;
   Ds = {Doc.*};
   D = SELECT d FROM Ds:d WHERE d.id == doc_id;
   C = SELECT c FROM D:d -(HAS_CHUNK>)- Chunk:c WHERE c.ordinal < max_chunks;
+  // For an event article, the source records ABOUT the event it describes.
+  Ev = SELECT e FROM D:d -(DESCRIBES>)- Event:e;
+  X = SELECT s FROM Ev:e -(<ABOUT)- SourceRecord:s
+      ACCUM @@sources += (s.id + " | " + s.published_local + " | " + s.publisher + " | "
+                          + (CASE WHEN s.is_signed THEN "signed" ELSE "unsigned" END) + " | "
+                          + s.title + " | " + s.body);
   PRINT D[D.title, D.kind, D.synthetic, D.approx_tokens, D.infobox] AS doc;
   PRINT C[C.ordinal, C.text] AS chunks;
+  PRINT @@sources AS source_records;
 }
 
 CREATE OR REPLACE QUERY text_search(
-    SET<STRING> terms, STRING kind = "", INT lim = 40
+    SET<STRING> terms, STRING kind = "", INT min_hits = 1, INT lim = 60
 ) FOR GRAPH {graph} SYNTAX v2 {
-  // Chunks whose folded text (title included) contains every term.
+  // Chunks ranked by how many of the terms their folded text (title included)
+  // contains, best first. Ranked rather than all-or-nothing: a question's
+  // words ("42 competitors") are rarely all in the passage that answers it
+  // ("42 shooters"); the caller fuses this ranking with vector similarity.
   SumAccum<INT> @hits;
   Cs = {Chunk.*};
   C = SELECT c FROM Cs:c WHERE kind == "" OR c.kind == kind
@@ -252,11 +278,11 @@ CREATE OR REPLACE QUERY text_search(
         FOREACH t IN terms DO
           IF c.text_fold LIKE "%" + t + "%" THEN c.@hits += 1 END
         END;
-  C = SELECT c FROM C:c WHERE c.@hits == terms.size();
+  C = SELECT c FROM C:c WHERE c.@hits >= min_hits;
   INT chunks_matched = C.size();
-  C = SELECT c FROM C:c ORDER BY c.doc_id ASC, c.ordinal ASC LIMIT lim;
+  C = SELECT c FROM C:c ORDER BY c.@hits DESC, c.doc_id ASC, c.ordinal ASC LIMIT lim;
   PRINT chunks_matched AS chunks_matched;
-  PRINT C[C.doc_id, C.title, C.kind, C.ordinal, C.text] AS chunks;
+  PRINT C[C.doc_id, C.title, C.kind, C.ordinal, C.text, C.@hits] AS chunks;
 }
 
 CREATE OR REPLACE QUERY vector_search(LIST<FLOAT> qv, INT k = 8, STRING kind = "") FOR GRAPH {graph} SYNTAX v2 {
@@ -278,13 +304,18 @@ CREATE OR REPLACE QUERY vector_search(LIST<FLOAT> qv, INT k = 8, STRING kind = "
 CREATE OR REPLACE QUERY sources(
     STRING event_id = "", SET<STRING> athlete_words, SET<STRING> terms, STRING published_on = ""
 ) FOR GRAPH {graph} SYNTAX v2 {
-  // LA 2028 source records narrowed by every criterion given: linked to an
-  // event (ABOUT), mentioning an athlete (MENTIONS), containing words, or
-  // published on a date. Each record comes back with the events it is about.
+  // LA 2028 source records. An event (ABOUT) or an athlete (MENTIONS) scopes
+  // the set: every record in scope is returned, and words and a date only
+  // rank them (@thits, and the caller compares dates), because a record that
+  // matters rarely uses the question's words. Without a scope, words select
+  // records containing any of them and a date ("-07-28" or "2028-07-28")
+  // selects records published on it. Each record comes back with the events
+  // it is about.
   SumAccum<INT> @hits;
   SumAccum<INT> @thits;
   OrAccum @keep;
   SetAccum<STRING> @about;
+  BOOL scoped = event_id != "" OR athlete_words.size() > 0;
 
   S = {SourceRecord.*};
   IF event_id != "" THEN
@@ -309,14 +340,16 @@ CREATE OR REPLACE QUERY sources(
           FOREACH t IN terms DO
             IF s.text_fold LIKE "%" + t + "%" THEN s.@thits += 1 END
           END;
-    S = SELECT s FROM S:s WHERE s.@thits == terms.size();
+    IF NOT scoped THEN
+      S = SELECT s FROM S:s WHERE s.@thits > 0;
+    END;
   END;
-  IF published_on != "" THEN
-    S = SELECT s FROM S:s WHERE s.published_local LIKE published_on + "%";
+  IF published_on != "" AND NOT scoped THEN
+    S = SELECT s FROM S:s WHERE s.published_local LIKE "%" + published_on + "%";
   END;
   X = SELECT e FROM S:s -(ABOUT>:r)- Event:e ACCUM s.@about += (e.id + " = " + e.title);
   PRINT S[S.title, S.publisher, S.published_local, S.published_utc, S.is_signed, S.body,
-          S.@about] AS records;
+          S.@about, S.@thits] AS records;
 }
 
 CREATE OR REPLACE QUERY find_films(
