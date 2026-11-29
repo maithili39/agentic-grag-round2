@@ -1,0 +1,223 @@
+{
+  "set": "dev",
+  "questions": 69,
+  "reps": 3,
+  "accuracy_pct_per_rep": [
+    88.7,
+    88.0,
+    87.9
+  ],
+  "accuracy_pct_mean": 88.2,
+  "accuracy_by_style": {
+    "athlete_career": {
+      "n": 6,
+      "pct": 98.2
+    },
+    "complete_list": {
+      "n": 9,
+      "pct": 100.0
+    },
+    "count_compare": {
+      "n": 11,
+      "pct": 100.0
+    },
+    "film_politician": {
+      "n": 8,
+      "pct": 100.0
+    },
+    "not_in_corpus": {
+      "n": 4,
+      "pct": 50.0
+    },
+    "partial": {
+      "n": 3,
+      "pct": 100.0
+    },
+    "short_answer": {
+      "n": 5,
+      "pct": 100.0
+    },
+    "sources": {
+      "n": 13,
+      "pct": 56.5
+    },
+    "trend": {
+      "n": 6,
+      "pct": 93.7
+    },
+    "why": {
+      "n": 4,
+      "pct": 100.0
+    }
+  },
+  "status_expected_to_returned": {
+    "answered -> answered": 62,
+    "not_in_corpus -> answered": 2,
+    "not_in_corpus -> not_in_corpus": 2,
+    "partial -> partial": 3
+  },
+  "evidence": {
+    "citation_precision": 0.945,
+    "citation_recall": 0.791,
+    "retrieval_recall": 0.822
+  },
+  "failure_tags": {
+    "omits reference facts": 9,
+    "retrieval miss": 7,
+    "invented": 2,
+    "contradicts a reference fact": 1,
+    "wrong extra items": 1,
+    "structured facts wrong or missing": 1
+  },
+  "failures": [
+    {
+      "qid": "dev-002",
+      "style": "sources",
+      "score": 0.5,
+      "tags": [
+        "retrieval miss: 2/4 reference docs never returned",
+        "omits reference facts"
+      ],
+      "question": "A medal tracker reported on 18 July 2028 that Marek Wróblewski had lost his sabre bronze. Is that right?"
+    },
+    {
+      "qid": "dev-004",
+      "style": "sources",
+      "score": 0.333,
+      "tags": [
+        "retrieval miss: 3/4 reference docs never returned",
+        "omits reference facts"
+      ],
+      "question": "A fan blog said the LA 2028 evening men's singles match on table 1 was pushed back a day. Was it?"
+    },
+    {
+      "qid": "dev-005",
+      "style": "sources",
+      "score": 0.6,
+      "tags": [
+        "omits reference facts"
+      ],
+      "question": "Was Tyler Dorrington barred from the LA 2028 men's 10 metre air rifle?"
+    },
+    {
+      "qid": "dev-007",
+      "style": "sources",
+      "score": 0.2,
+      "tags": [
+        "retrieval miss: 3/4 reference docs never returned",
+        "omits reference facts"
+      ],
+      "question": "Which nation is Maja Nyborg's 2028 Olympic women's omnium gold credited to?"
+    },
+    {
+      "qid": "dev-008",
+      "style": "sources",
+      "score": 0.5,
+      "tags": [
+        "omits reference facts"
+      ],
+      "question": "Since when has Maja Nyborg's sporting nationality been Norwegian, according to the corpus?"
+    },
+    {
+      "qid": "dev-009",
+      "style": "not_in_corpus",
+      "score": 0.0,
+      "tags": [
+        "invented: answered an unanswerable question"
+      ],
+      "question": "What was Caleb Tolliver's official 9,000 metre split in the LA 2028 men's 10,000 metres?"
+    },
+    {
+      "qid": "dev-010",
+      "style": "sources",
+      "score": 0.75,
+      "tags": [
+        "contradicts a reference fact"
+      ],
+      "question": "Which of Caleb Tolliver's LA 2028 10,000 metres timings are official, and which are not?"
+    },
+    {
+      "qid": "dev-011",
+      "style": "not_in_corpus",
+      "score": 0.0,
+      "tags": [
+        "invented: answered an unanswerable question"
+      ],
+      "question": "Are the LA 2028 archery medallists Timur Tursunov and Aigerim Tursunov siblings?"
+    },
+    {
+      "qid": "dev-014",
+      "style": "sources",
+      "score": 0.5,
+      "tags": [
+        "retrieval miss: 2/4 reference docs never returned",
+        "omits reference facts"
+      ],
+      "question": "Why did a local bulletin say 38 athletes competed in the LA 2028 women's 25 m pistol?"
+    },
+    {
+      "qid": "dev-015",
+      "style": "sources",
+      "score": 0.333,
+      "tags": [
+        "retrieval miss: 3/4 reference docs never returned",
+        "omits reference facts"
+      ],
+      "question": "When did the LA 2028 men's triathlon final start?"
+    },
+    {
+      "qid": "dev-016",
+      "style": "sources",
+      "score": 0.5,
+      "tags": [
+        "retrieval miss: 2/3 reference docs never returned",
+        "omits reference facts"
+      ],
+      "question": "An LA28 ticket email sent on 29 July 2028 gives the men's triathlon final as 29 July at 19:00. Was the final held then?"
+    },
+    {
+      "qid": "dev-017",
+      "style": "sources",
+      "score": 0.25,
+      "tags": [
+        "retrieval miss: 3/3 reference docs never returned",
+        "omits reference facts"
+      ],
+      "question": "Did Aurélien Bouchardy win a medal in the men's 100 metres at the 2028 Summer Olympics?"
+    },
+    {
+      "qid": "dev-028",
+      "style": "trend",
+      "score": 0.714,
+      "tags": [
+        "wrong extra items: 2",
+        "structured facts wrong or missing"
+      ],
+      "question": "Trace the number of competing nations in the Olympic boxing light flyweight across every edition in the corpus, naming the peak and the low "
+    }
+  ],
+  "stability": {
+    "same_status_pct": 100.0,
+    "same_score_pct": 89.9,
+    "same_answer_text_pct": 30.4,
+    "unstable": [
+      "dev-002",
+      "dev-005",
+      "dev-010",
+      "dev-016",
+      "dev-024",
+      "dev-028",
+      "dev-051"
+    ]
+  },
+  "cost": {
+    "tokens_per_question_avg": 7117.1,
+    "latency_ms_avg": 3546.2,
+    "latency_ms_p50": 2802.0,
+    "latency_ms_p95": 8299.6,
+    "llm_calls_per_question_avg": 2.39,
+    "tigergraph_queries_per_question_avg": 2.74,
+    "answers_with_tigergraph_step": 69,
+    "cost_usd_total": 0.0954
+  }
+}

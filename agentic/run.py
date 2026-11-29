@@ -29,7 +29,7 @@ from agentic.tg.client import TG
 
 
 def set_name(path: Path) -> str:
-    stem = path.stem.lower()
+    stem = path.stem.lower().removeprefix("answers_")
     for name in ("public", "hidden"):
         if name in stem:
             return name
