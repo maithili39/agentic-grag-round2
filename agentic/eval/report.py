@@ -114,7 +114,7 @@ def report(questions: Path, root: Path) -> dict:
             continue
         tags = tag_failure(refs[q], first["answers"][q], j)
         tag_count.update(t.split(":")[0] for t in tags)
-        failures.append({"qid": q, "style": refs[q].get("style"), "score": j["score"], "tags": tags,
+        failures.append({"qid": q, "style": refs[q].get("style") or j.get("style"), "score": j["score"], "tags": tags,
                          "question": refs[q]["question"][:140]})
     out["failure_tags"] = dict(tag_count.most_common())
     out["failures"] = failures
