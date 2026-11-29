@@ -316,7 +316,8 @@ def generate(V, E, public: list[dict]) -> list[dict]:
         pick = (max if direction == "most" else min)(evs, key=lambda e: e["nations"])
         add("extreme", "count_compare",
             templates[i % 2].format(sport=key[1].lower(), games=games_phrase(pick["year"], pick["season"]), direction=direction),
-            {"event": pick["event_name"], "nations": pick["nations"]}, [e["id"] for e in evs])
+            # supporting document: the winning event only, as in the public set (pub-025, pub-026)
+            {"event": pick["event_name"], "nations": pick["nations"]}, [pick["id"]])
 
     # 3. nation with the most golds in a sport at one Games; 4. every event a nation won
     gold_by = defaultdict(lambda: defaultdict(list))

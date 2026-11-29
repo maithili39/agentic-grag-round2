@@ -3,7 +3,7 @@
   "read_from": "TigerGraph (getVertexCount / getEdgeCount) after loading corpus.jsonl",
   "vertices": {
     "Athlete": 9139,
-    "Chunk": 22720,
+    "Chunk": 22690,
     "Doc": 3530,
     "Event": 2727,
     "EventSeries": 648,
@@ -16,13 +16,13 @@
     "Sport": 48,
     "Venue": 403
   },
-  "vertices_total": 42947,
+  "vertices_total": 42917,
   "edges": {
-    "ABOUT": 42,
+    "ABOUT": 43,
     "AT_GAMES": 2727,
     "DESCRIBES": 3464,
     "DIRECTED_BY": 555,
-    "HAS_CHUNK": 22720,
+    "HAS_CHUNK": 22690,
     "HELD_AT": 2658,
     "HELD_TERM": 240,
     "IN_SERIES": 2727,
@@ -36,6 +36,6 @@
     "TERM_SUCCESSOR": 223,
     "WON_BY_NATION": 8485
   },
-  "edges_total": 62307,
+  "edges_total": 62278,
   "note": "edge counts are for the forward edge types; each also has a reverse edge rev_<NAME>"
 }

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -38,8 +39,28 @@ EMBEDDINGS_FILE = VECTOR_DIR / "embeddings.npy"
 CACHE_FILE = VECTOR_DIR / "embedding_cache.npz"
 
 
+_NOTICE = re.compile(r"\[Synthetic document:[^\]]*\]\s*")
+_PUBLISHED = re.compile(r"^Published:\s*(\d{4})-(\d{2})-(\d{2})[^\n]*", re.M)
+_MONTHS = ("January February March April May June July August September October November "
+           "December").split()
+
+
+def searchable_text(doc: dict) -> str:
+    """The text that is chunked, embedded and searched.
+
+    The notice that opens every synthetic document is dropped: it is about 200
+    of the 330-400 characters of a source record, so left in, it dominates the
+    embedding and every record looks alike to vector search. (The Doc vertex
+    keeps the synthetic flag.) A source record's ISO publication date is also
+    written out ("28 July 2028"), the way questions and other documents name it.
+    """
+    text = _NOTICE.sub("", doc["text"])
+    return _PUBLISHED.sub(lambda m: f"{m.group(0)} ({int(m.group(3))} {_MONTHS[int(m.group(2)) - 1]} "
+                                    f"{m.group(1)})", text)
+
+
 def chunk_document(doc: dict) -> list[dict]:
-    tokens = ENCODING.encode(doc["text"], disallowed_special=())
+    tokens = ENCODING.encode(searchable_text(doc), disallowed_special=())
     step = CHUNK_TOKENS - CHUNK_OVERLAP
     chunks = []
     for ordinal, start in enumerate(range(0, max(len(tokens), 1), step)):

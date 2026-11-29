@@ -91,6 +91,7 @@ def main() -> None:
     print(f"{run_id}: {len(todo)} question(s) to answer, {len(done)} already done", flush=True)
 
     wall = time.perf_counter()
+    stopped = False
     with args.answers.open("a", encoding="utf-8") as out:
         for n, q in enumerate(todo, 1):
             try:
@@ -98,6 +99,7 @@ def main() -> None:
             except Exception as exc:  # stop cleanly; the next run resumes here
                 print(f"stopping at {q['qid']}: {type(exc).__name__}: {str(exc)[:300]}; "
                       f"rerun the same command to resume", flush=True)
+                stopped = True
                 break
             out.write(json.dumps(record, ensure_ascii=False) + "\n")
             out.flush()
@@ -113,6 +115,8 @@ def main() -> None:
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     write_metrics(out_dir)
     print(f"wrote {args.answers} and {out_dir / 'metrics.json'}")
+    if stopped:  # incomplete: a non-zero exit, so scripts do not treat the set as answered
+        return 3
 
 
 if __name__ == "__main__":
