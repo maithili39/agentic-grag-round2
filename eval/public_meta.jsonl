@@ -1,0 +1,50 @@
+{"qid": "r2-pub-001", "style": "complete_list"}
+{"qid": "r2-pub-002", "style": "complete_list"}
+{"qid": "r2-pub-003", "style": "complete_list"}
+{"qid": "r2-pub-004", "style": "complete_list"}
+{"qid": "r2-pub-005", "style": "complete_list"}
+{"qid": "r2-pub-006", "style": "count_compare"}
+{"qid": "r2-pub-007", "style": "count_compare"}
+{"qid": "r2-pub-008", "style": "count_compare"}
+{"qid": "r2-pub-009", "style": "trend"}
+{"qid": "r2-pub-010", "style": "trend"}
+{"qid": "r2-pub-011", "style": "trend"}
+{"qid": "r2-pub-012", "style": "trend"}
+{"qid": "r2-pub-013", "style": "athlete_career"}
+{"qid": "r2-pub-014", "style": "athlete_career"}
+{"qid": "r2-pub-015", "style": "athlete_career"}
+{"qid": "r2-pub-016", "style": "athlete_career"}
+{"qid": "r2-pub-017", "style": "film_politician"}
+{"qid": "r2-pub-018", "style": "film_politician"}
+{"qid": "r2-pub-019", "style": "film_politician"}
+{"qid": "r2-pub-020", "style": "why", "facts": ["Kateryna Novaković (CZE) originally finished first", "She was disqualified the day after the final", "The reason was competing in non-compliant shoes", "The shoes were found at a post-event inspection", "The medals were reallocated", "Elin Bergkvist received the gold", "Kateryna Hrytsenko received the silver", "Capucine Fournel received the bronze"]}
+{"qid": "r2-pub-021", "style": "why", "facts": ["Competition was suspended for two hours", "The suspension was on the first day", "Wind gusts above 40 km/h made conditions unsafe"]}
+{"qid": "r2-pub-022", "style": "why", "facts": ["Romankov did not compete in 1984", "The reason was the Soviet boycott of the 1984 Games"]}
+{"qid": "r2-pub-023", "style": "why", "facts": ["Lyles crossed the line 5 milliseconds sooner than Thompson", "The precise times were 9.784 for Lyles and 9.789 for Thompson"]}
+{"qid": "r2-pub-024", "style": "why", "facts": ["Six finalists had top-25 all-time marks", "Only 0.11 s separated the fastest and slowest finishers", "Kerley ran 9.76 (fastest) and Bednarek 9.87 (slowest)", "All eight finalists had run under 10 seconds in the semi-finals"]}
+{"qid": "r2-pub-025", "style": "count_compare"}
+{"qid": "r2-pub-026", "style": "count_compare"}
+{"qid": "r2-pub-027", "style": "count_compare"}
+{"qid": "r2-pub-028", "style": "not_in_corpus"}
+{"qid": "r2-pub-029", "style": "partial", "facts": ["States that the 2008 winner is not recorded in the corpus"], "struct_key": "found"}
+{"qid": "r2-pub-030", "style": "film_politician"}
+{"qid": "r2-pub-031", "style": "not_in_corpus"}
+{"qid": "r2-pub-032", "style": "complete_list"}
+{"qid": "r2-pub-033", "style": "count_compare"}
+{"qid": "r2-pub-034", "style": "athlete_career"}
+{"qid": "r2-pub-035", "style": "count_compare"}
+{"qid": "r2-pub-036", "style": "short_answer"}
+{"qid": "r2-pub-037", "style": "short_answer"}
+{"qid": "r2-pub-038", "style": "short_answer"}
+{"qid": "r2-pub-039", "style": "sources", "facts": ["Aurélien Bouchardy was in bronze position on the provisional screen", "The display was provisional, not a final medal award"]}
+{"qid": "r2-pub-040", "style": "sources", "facts": ["Sipho Asante-Mensah was the officially confirmed bronze medallist", "He represents South Africa (RSA)", "The result became effective on 23 July 2028", "The result became effective at 22:15 PDT"]}
+{"qid": "r2-pub-041", "style": "sources", "facts": ["No: the blog does not supersede the jury's result", "The blog republishes the provisional scoreboard of 23 July", "The signed jury decision is dated 23 July at 22:15 PDT", "The jury decision superseded the provisional display", "The jury confirmed Sipho Asante-Mensah in third place"]}
+{"qid": "r2-pub-042", "style": "sources"}
+{"qid": "r2-pub-043", "style": "sources", "facts": ["No: the directory entry does not establish Long Beach Arena", "The directory entry recycles the superseded June 15 draft", "The signed July 1 assignment establishes Carson Velodrome", "The event record establishes Carson Velodrome"]}
+{"qid": "r2-pub-044", "style": "sources", "facts": ["The final venue was Carson Velodrome", "It was effective from the signed July 1 allocation"]}
+{"qid": "r2-pub-045", "style": "sources"}
+{"qid": "r2-pub-046", "style": "not_in_corpus"}
+{"qid": "r2-pub-047", "style": "sources", "facts": ["The newsletter confused 42 registered entry slots with competitors", "40 athletes actually competed", "The signed certificate gives 40", "The event article gives 40"]}
+{"qid": "r2-pub-048", "style": "partial", "facts": ["An 11-minute pause was reported and is unverified", "The 11-minute report came from a spectator", "A 14-minute pause was reported and is unverified", "The 14-minute report came from a volunteer", "No pause is confirmed", "No official duration was recorded"], "struct_key": null}
+{"qid": "r2-pub-049", "style": "not_in_corpus"}
+{"qid": "r2-pub-050", "style": "sources", "facts": ["No: the missing log entry does not prove there was no pause", "It only means no verified entry exists; a pause may or may not have happened", "Both witness estimates remain unverified"]}

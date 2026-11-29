@@ -124,6 +124,36 @@ embeds 22,720 chunks on CPU; later builds reuse the embedding cache in `data/`.
 .venv/bin/python ask.py "Which nation won the most rowing golds at the 2024 Summer Olympics?"     # live trace
 ```
 
+## Evaluation
+
+```bash
+./eval.sh questions_public.jsonl runs/eval/public 3     # run 3 times, grade, report
+./eval.sh eval/dev_questions.jsonl runs/eval/dev 3      # held-out questions nobody tuned on
+```
+
+- **Grader** ([agentic/eval/grade.py](agentic/eval/grade.py)) scores fact by fact, as the brief does:
+  - Status is decided in code.
+  - For structured references, the LLM only *extracts* the answer into the reference's JSON
+    shape, without seeing the reference. Code compares item by item and charges half a fact
+    per wrong extra item.
+  - Free-text references are split into hand-written atomic facts that the LLM marks stated,
+    absent or contradicted. Every number in a "stated" fact must appear in the answer.
+- **Calibration**: the grader is checked against hand labels of every public answer
+  ([eval/calibration_public.jsonl](eval/calibration_public.jsonl)):
+  `python -m agentic.eval.calibrate <judge_public.jsonl>`.
+- **Dev set** ([eval/dev_questions.jsonl](eval/dev_questions.jsonl), built by
+  [eval/make_dev.py](eval/make_dev.py)): 69 new questions across all ten styles.
+  - Hand-written: source conflicts, "why", partial and not-in-corpus questions, from the documents.
+  - Generated: the structured styles, from the graph, skipping ties and gaps.
+  - It is the check on generalisation; the public 50 are for tuning.
+- **Report** ([agentic/eval/report.py](agentic/eval/report.py)) covers:
+  - accuracy by style, and expected vs returned status;
+  - citation precision and recall, and retrieval recall (did a tool ever return the reference
+    document? Each answer lists `evidence_doc_ids`);
+  - failure tags, run-to-run stability and cost.
+
+None of `eval/` is read by the agent.
+
 `run.sh` writes the answers, `logs/tigergraph_query_log_<set>.jsonl` (every
 TigerGraph call with the run id, question id, step number and timestamp its trace
 step records), `logs/run_<set>.json` (settings and git commit) and `metrics.json`,
