@@ -6,7 +6,8 @@
 # workspace URL and TG_SECRET in .env instead of using this container.
 services:
   tigergraph:
-    image: tigergraph/community:4.2.5
+    # Pinned by digest: the same image on every machine, even if the tag moves.
+    image: tigergraph/community:4.2.5@sha256:190c505bf5c22c90e597b901ea8fcfaf2da7e883b688d7d48c8fe60af0a20ddb
     container_name: tg-round2
     ports:
       - "14240:14240"   # GSQL server, GraphStudio and RESTPP (/restpp)
