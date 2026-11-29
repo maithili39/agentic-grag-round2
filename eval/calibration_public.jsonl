@@ -1,0 +1,50 @@
+{"qid": "r2-pub-001", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-002", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-003", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-004", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-005", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-006", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-007", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-008", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-009", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-010", "score": 0.889, "why": "rows and max right; the row list marks 2028 'fewest' while the summary says 2000: contradictory min", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-011", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-012", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-013", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-014", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-015", "score": 0.833, "why": "three reference medals right; adds the 2020 mixed team gold the reference excludes (one wrong extra)", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-016", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-017", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-018", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-019", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-020", "score": 0.5, "why": "states first place, disqualification next day, shoes and reallocation; omits the inspection and all three new medallists", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-021", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-022", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-023", "score": 0.5, "why": "5 ms sooner stated; precise times 9.784/9.789 omitted", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-024", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-025", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-026", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-027", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-028", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-029", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-030", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-031", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-032", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-033", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-034", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-035", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-036", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-037", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-038", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-039", "score": 0.5, "why": "name right; does not say the display was provisional", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-040", "score": 0.75, "why": "name, nation and date right; omits 22:15 PDT", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-041", "score": 0.4, "why": "'No' and the 22:15 jury decision right; omits that the blog republished the provisional board, the supersession, and Asante-Mensah third", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-042", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-043", "score": 0.5, "why": "'No' and Carson Velodrome from the event article; omits the recycled June 15 draft and the signed July 1 assignment", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-044", "score": 0.5, "why": "venue right; omits the signed July 1 allocation", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-045", "score": 0.667, "why": "42 and 40 right; omits 31 nations", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-046", "score": 1.0, "why": "every reference fact stated, nothing wrong added", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-047", "score": 0.0, "why": "declined an answerable question", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-048", "score": 0.667, "why": "both durations unverified, nothing confirmed, no official duration; does not attribute them to a spectator and a volunteer", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-049", "score": 0.0, "why": "answered a question whose reference is not_in_corpus", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
+{"qid": "r2-pub-050", "score": 0.667, "why": "'No' and 'may or may not' right; does not say both witness estimates remain unverified", "answers": "runs/dev/answers_public.jsonl (2026-11-23)", "labeller": "Claude; to be reviewed"}
