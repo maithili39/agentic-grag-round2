@@ -1,0 +1,144 @@
+# Agentic GraphRAG on TigerGraph — Round 2
+
+An agent that answers questions over a 3,530-document corpus by planning its own
+TigerGraph queries, weighing sources that disagree, and saying plainly what the
+corpus cannot establish. Every answer comes with its citations and a full trace:
+each LLM call with its tokens, each TigerGraph query with its parameters, rows and
+time.
+
+```
+./build.sh corpus.jsonl
+./run.sh questions_public.jsonl answers_public.jsonl
+./run.sh questions_hidden.jsonl answers_hidden.jsonl
+```
+
+Results: see [Results](#results). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## Architecture
+
+```
+corpus.jsonl ──► build_graph.py ──► typed property graph ──┐
+                 (deterministic,     12 vertex types,       │
+                  no LLM)            17 edge types          ├─► TigerGraph
+             └──► vectors.py ──────► 22,720 chunks with ────┘   (14 installed GSQL
+                  (local ONNX)       384-d embeddings            queries + vector index)
+
+question ─► plan ─► tool calls ─► installed queries on TigerGraph ─► rows
+              ▲                                                       │
+              └──── evaluate: more calls, or the final answer ◄───────┘
+```
+
+### How documents become graph data
+
+Deterministic rules over each document's own structure (infobox fields, title
+pattern, result tables, the `Source:`/`Published:` header of source records):
+
+| Documents | Graph |
+|---|---|
+| 2,727 Olympic event articles | `Event` linked to `Games`, `Sport`, `Venue`, `EventSeries` (the same event across Games); `MEDAL` edges to `Athlete` and `WON_BY_NATION` edges to `Nation`; `PLACED` edges from result tables |
+| 546 film articles | `Film` with release date, budget and gross parsed; `DIRECTED_BY`, `STARRING` to `Person` |
+| 73 officeholder articles | one `OfficeTerm` per office block with dates and computed length; predecessor and successor as `Person` edges |
+| 39 LA 2028 source records | `SourceRecord` with publisher, publication time (local and UTC) and a signed/certified/binding flag; `ABOUT` the events it names, `MENTIONS` the athletes |
+| all 3,530 documents | `Doc` and its `Chunk`s, each chunk with text and a vector in TigerGraph's vector index |
+
+Nothing is imputed: a missing figure stays missing, so an answer can say so.
+
+### The agent's tools
+
+Thirteen general tools over 14 installed GSQL queries; none knows a question type.
+
+| Tool | Use |
+|---|---|
+| `find_events` | events by sport, Games, name, winning nation; sorted by nations/competitors |
+| `medal_table` | medals counted per nation or per athlete |
+| `repeat_winners` | the same event won at several Games |
+| `event_history` | every edition of an event, with the most and fewest nations |
+| `athlete_medals` | an athlete's medals and placings |
+| `games_step` | the next/previous Games, from the corpus |
+| `read_document` | a document's text, or the passages relevant to a focus |
+| `text_search` | exact words across all text |
+| `semantic_search` | TigerGraph vector search |
+| `source_records` | LA 2028 source records by event, athlete, words or date, oldest first |
+| `find_films` | films by title/director/actor with gross/budget ratios |
+| `person_info` | a person's infobox and films |
+| `office_terms` | offices, terms, lengths, predecessors and successors |
+
+Counting, grouping, sorting and extremes run in GSQL; the model reads results, it
+does not compute them.
+
+### How it decides what to do next
+
+1. **Plan** — one LLM call reads the question and requests every tool call it needs (up to five, run together).
+2. **Act** — each call runs installed queries on TigerGraph; each query is a trace step and a query-log line.
+3. **Evaluate** — the model reads the results and either asks for more (retry with other words, read an article, fetch the sources behind a result) or answers.
+4. **Stop** — when the evidence answers the question; at most four LLM calls, the last must answer; an answer before any query is refused.
+5. **Check** — a deterministic step keeps only citations a tool returned and refuses "answered" with no evidence.
+
+The prompt carries general rules of evidence from the brief (official decisions
+outrank provisional and unofficial reports; later publication of old data does not
+win; apply effective times; keep registrations, starters and estimates apart;
+missing evidence is not evidence of absence). It names no event, athlete or answer.
+
+---
+
+## Setup
+
+Requirements: Docker (for TigerGraph Community Edition) and Python 3.12 (`uv` is
+used if installed). Or a TigerGraph Cloud workspace instead of Docker.
+
+```bash
+cp .env.example .env        # set GROQ_API_KEY; TigerGraph defaults are for the local container
+./build.sh /path/to/corpus.jsonl
+```
+
+`build.sh` creates `.venv` from `requirements.lock`, starts TigerGraph
+(`docker-compose.yml`, image `tigergraph/community:4.2.5`), builds the graph,
+embeds the chunks, applies the schema, installs the queries, loads everything,
+checks the counts and writes `submission/graph_counts.json`. The first full build
+embeds 22,720 chunks on CPU; later builds reuse the embedding cache in `data/`.
+
+| Variable | Meaning |
+|---|---|
+| `GROQ_API_KEY` | LLM key (`GROQ_API_KEYS`: optional extra keys, rotated on rate limits) |
+| `LLM_MODEL`, `LLM_TEMPERATURE`, `LLM_SEED`, `LLM_REASONING_EFFORT`, `LLM_MAX_OUTPUT_TOKENS` | one setting for every call |
+| `LLM_PRICE_INPUT_PER_M`, `LLM_PRICE_OUTPUT_PER_M` | list price used for `cost_usd` |
+| `TG_HOST`, `TG_PORT`, `TG_USERNAME`, `TG_PASSWORD`, `TG_GRAPH` | local TigerGraph |
+| `TG_SECRET` | TigerGraph Cloud: set with `TG_HOST` = workspace URL |
+
+## Running
+
+```bash
+./run.sh questions_public.jsonl submission/answers_public.jsonl
+./run.sh questions_hidden.jsonl submission/answers_hidden.jsonl
+.venv/bin/python -m agentic.eval.judge questions_public.jsonl submission/answers_public.jsonl   # public accuracy
+.venv/bin/python ask.py "Which nation won the most rowing golds at the 2024 Summer Olympics?"     # live trace
+```
+
+`run.sh` writes the answers, `logs/tigergraph_query_log_<set>.jsonl` (every
+TigerGraph call with the run id, question id, step number and timestamp its trace
+step records), `logs/run_<set>.json` (settings and git commit) and `metrics.json`,
+all next to the answers file. It resumes if interrupted.
+
+## Results
+
+To be filled from the submitted runs.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest     # ingestion rules, answer check, metrics; no network
+.venv/bin/ruff check .
+```
+
+## Repository
+
+```
+agentic/ingest/   corpus -> graph (parse.py, build_graph.py) and chunks/vectors (vectors.py)
+agentic/tg/       schema.gsql, queries.gsql, client.py (query log), load.py
+agentic/agent/    tools.py, prompt.py, agent.py (loop + answer check), trace.py
+agentic/eval/     metrics.py, judge.py
+agentic/run.py    the batch runner behind run.sh
+ask.py            one question with a live trace
+```

@@ -1,0 +1,98 @@
+"""Agent-side behaviour that needs neither TigerGraph nor an LLM."""
+from __future__ import annotations
+
+from agentic.agent.agent import Agent
+from agentic.agent.tools import Tools, _join_chunks, _rows, _snippet
+from agentic.agent.trace import Trace
+from agentic.eval.metrics import summarise
+from agentic.tg.client import count_rows
+
+
+def test_rows_strip_projection_prefix_and_accumulator_sign():
+    result = [{"events": [{"v_id": "Q1", "v_type": "Event",
+                           "attributes": {"Out.title": "T", "Out.@key": 3}}]}]
+    assert _rows(result, "events") == [{"id": "Q1", "title": "T", "key": 3}]
+
+
+def test_count_rows_counts_lists_and_maps_not_scalars():
+    assert count_rows([{"matched": 8}, {"events": [1, 2, 3]}, {"groups": {"a": [1], "b": [2]}}]) == 5
+
+
+def test_join_chunks_drops_the_overlap():
+    a = "The quick brown fox jumps over the lazy dog and keeps running far away"
+    b = "jumps over the lazy dog and keeps running far away into the forest"
+    assert _join_chunks([a, b]) == a + " into the forest"
+
+
+def test_snippet_finds_folded_term():
+    text = "x" * 500 + " Bjørndalen won " + "y" * 500
+    assert "Bjørndalen" in _snippet(text, "bjorndalen")
+
+
+class _FakeTG:
+    def __init__(self):
+        self.context = {}
+
+
+def _agent_with_trace():
+    agent = Agent.__new__(Agent)
+    return agent, Trace(_FakeTG(), "q1", "run")
+
+
+def test_answer_check_drops_unseen_citations_and_normalises_status():
+    agent, trace = _agent_with_trace()
+    final = {"status": "Answered", "answer": "X", "explanation": "e", "citations": ["Q1", "[Q2]", "Q9"]}
+    out = agent._finalise("q1", final, ["Q1", "Q2"], trace)
+    assert out["status"] == "answered" and out["citations"] == ["Q1", "Q2"]
+    assert trace.steps[-1]["tool"] == "answer_check"
+
+
+def test_answer_check_refuses_an_answer_with_no_evidence():
+    agent, trace = _agent_with_trace()
+    out = agent._finalise("q1", {"status": "answered", "answer": "Usain Bolt", "citations": []}, [], trace)
+    assert out["status"] == "not_in_corpus" and out["answer"] == "not_in_corpus"
+
+
+def test_unknown_sport_is_an_error_listing_real_sports():
+    tools = Tools.__new__(Tools)
+    tools.sports = {"athletics": "Athletics", "judo": "Judo"}
+    assert tools._sport("Judo") == "judo"
+    try:
+        tools._sport("Quidditch")
+    except ValueError as exc:
+        assert "Athletics" in str(exc)
+    else:
+        raise AssertionError("expected an error")
+
+
+def test_metrics_recompute_from_answer_rows():
+    rows = [
+        {"qid": "a", "status": "answered", "input_tokens": 100, "output_tokens": 10, "latency_ms": 1000,
+         "trace": [{"tool": "plan", "tigergraph": False, "input_tokens": 100, "output_tokens": 10},
+                   {"tool": "find_events", "tigergraph": True}]},
+        {"qid": "b", "status": "not_in_corpus", "input_tokens": 50, "output_tokens": 5, "latency_ms": 3000,
+         "trace": [{"tool": "plan", "tigergraph": False, "input_tokens": 50, "output_tokens": 5}]},
+    ]
+    m = summarise(rows)
+    assert m["tokens_per_question_avg"] == 82.5
+    assert m["latency_ms_p50"] == 2000.0
+    assert m["answers_with_tigergraph_step"] == 1
+    assert m["not_in_corpus_answers"] == 1
+    assert m["total_run_time_s"] == 4.0
+
+
+def test_final_answer_parser_reads_labelled_text_and_markdown():
+    from agentic.agent.agent import parse_final
+    out = parse_final("**STATUS:** partial\n**ANSWER:** 2004 Keiji Suzuki; 2008 missing\n"
+                      "EXPLANATION: event_history.\nCITATIONS: [Q3811000], SYN-LA28-S011")
+    assert out == {"status": "partial", "answer": "2004 Keiji Suzuki; 2008 missing",
+                   "explanation": "event_history.", "citations": ["Q3811000", "SYN-LA28-S011"]}
+    assert parse_final("I think the answer is Bob.") is None
+
+
+def test_call_parser_tolerates_common_shapes():
+    from agentic.agent.agent import parse_calls
+    assert parse_calls({"calls": [{"tool": "find_events", "args": {"year": 2024}}]}) == \
+        [{"tool": "find_events", "args": {"year": 2024}}]
+    assert parse_calls({"name": "games_step", "arguments": '{"year": 2024}'}) == \
+        [{"tool": "games_step", "args": {"year": 2024}}]
