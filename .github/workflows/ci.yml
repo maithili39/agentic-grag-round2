@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.15"
+
+      - name: Environment from the lock file
+        run: uv sync --frozen --python 3.12
+
+      - name: Lock files agree (uv.lock is current; requirements.lock is its export)
+        run: |
+          uv lock --check
+          uv export --format requirements-txt --no-hashes --no-dev -o requirements.lock
+          git diff --exit-code requirements.lock
+
+      - name: Shell scripts parse and are executable
+        run: |
+          bash -n build.sh run.sh
+          test -x build.sh && test -x run.sh
+
+      - name: Lint
+        run: uv run --frozen ruff check .
+
+      - name: Tests (no network, no TigerGraph)
+        run: uv run --frozen pytest

@@ -11,15 +11,18 @@ set -euo pipefail
 CORPUS="$(realpath "${1:?usage: ./build.sh corpus.jsonl}")"
 cd "$(dirname "$0")"
 
-if [ ! -x .venv/bin/python ]; then
-  echo "== creating .venv from requirements.lock"
-  if command -v uv >/dev/null 2>&1; then
-    uv venv --python 3.12 .venv
-    uv pip install --python .venv/bin/python -r requirements.lock
-  else
-    python3.12 -m venv .venv
-    .venv/bin/pip install -r requirements.lock
-  fi
+# Every build makes .venv match the lock exactly. A missing, broken (e.g. copied
+# from another machine) or stale environment is repaired, never silently reused.
+echo "== python environment from the lock file"
+if [ -e .venv ] && ! .venv/bin/python -c "import sys; assert sys.version_info[:2] == (3, 12)" 2>/dev/null; then
+  echo "   .venv is not a working Python 3.12 environment here; recreating it"
+  rm -rf .venv
+fi
+if command -v uv >/dev/null 2>&1; then
+  uv sync --frozen --python 3.12
+else
+  [ -d .venv ] || python3.12 -m venv .venv
+  .venv/bin/pip install -q -r requirements.lock
 fi
 [ -f .env ] || { echo "no .env: copy .env.example to .env and fill in GROQ_API_KEY"; exit 1; }
 

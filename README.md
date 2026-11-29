@@ -73,7 +73,7 @@ does not compute them.
 1. **Plan** — one LLM call reads the question and requests every tool call it needs (up to five, run together).
 2. **Act** — each call runs installed queries on TigerGraph; each query is a trace step and a query-log line.
 3. **Evaluate** — the model reads the results and either asks for more (retry with other words, read an article, fetch the sources behind a result) or answers.
-4. **Stop** — when the evidence answers the question; at most four LLM calls, the last must answer; an answer before any query is refused.
+4. **Stop** — when the evidence answers the question; at most five LLM calls (plus up to four retries of a rejected generation, tokens counted), the last must answer; an answer before any query is refused.
 5. **Check** — a deterministic step keeps only citations a tool returned and refuses "answered" with no evidence.
 
 The prompt carries general rules of evidence from the brief (official decisions
@@ -93,7 +93,8 @@ cp .env.example .env        # set GROQ_API_KEY; TigerGraph defaults are for the 
 ./build.sh /path/to/corpus.jsonl
 ```
 
-`build.sh` creates `.venv` from `requirements.lock`, starts TigerGraph
+`build.sh` makes `.venv` match the lock exactly (`uv sync --frozen` from `uv.lock`, or
+pip from `requirements.lock`, its exported copy, when `uv` is absent), starts TigerGraph
 (`docker-compose.yml`, image `tigergraph/community:4.2.5`), builds the graph,
 embeds the chunks, applies the schema, installs the queries, loads everything,
 checks the counts and writes `submission/graph_counts.json`. The first full build
