@@ -27,9 +27,10 @@ event_history(*event, sport, season, year_from, year_to): every edition of one e
 athlete_medals(*name, year_from, year_to, include_team): an athlete's medals in individual events (team-event medals only with include_team=true), plus result-table placings. Use the full name.
 games_step(*year, *season, direction, steps): the next or previous Games according to the corpus.
 read_document(doc_id | sport, year, event; focus): a document's text, by doc_id or by naming an Olympic event; for a long article, the opening plus the passages that match `focus`.
-text_search(*terms, kind): passages containing every word of terms (give 1-4 distinctive words, e.g. ["Romankov", "1984"]); if none, the nearest passages by vector similarity. kind narrows to olympic_event|film|person|officeholder|source_record|other; leave it empty unless results are too many.
+text_search(*terms, kind): hybrid search: passages ranked by how many of the words they contain, fused with vector similarity (give 2-5 distinctive words, e.g. ["Romankov", "1984"]). kind narrows to olympic_event|film|person|officeholder|source_record|other; leave it empty unless results are too many.
 semantic_search(*query, kind, k): vector similarity search over all passages.
-source_records(event_id | sport, event; athlete, terms, published_on): LA 2028 source records about an event (by id or by name), naming an athlete, containing words, or published on a date (YYYY-MM-DD); filters apply together; oldest first, with publisher and whether it is signed/certified/binding.
+source_records(event_id | sport, event; athlete, terms, published_on): LA 2028 source records. With an event or athlete: EVERY record about that event or naming that athlete, oldest first; terms and published_on only mark which records match. Without one: records containing the words and/or published on the date (e.g. "28 July"). Each with publisher and whether it is signed/certified/binding.
+Event results (find_events, read_document) and athlete_medals list the source records linked to that event or athlete in the graph; read them with source_records before answering about that event.
 find_films(title, person, role, year_from, year_to, sort_by): film articles by title words or by director/actor (role director|actor) with release, budget, gross and gross/budget ratio; sort_by year|ratio|gross|budget.
 person_info(*name): a person's infobox and the films they directed or starred in.
 office_terms(*name, office): offices held with dates, lengths, predecessor and successor, plus the terms of that same office held by those predecessors/successors, and total time per holder.
@@ -42,7 +43,7 @@ METHOD
 - "Won" an event means the gold medal; use medal any/silver/bronze only when the question says medals or podiums.
 - An athlete's medals or career: individual-event medals; team-event medals (relays, team competitions) only when the question explicitly mentions team or relay events.
 - "Why", "how" and "what happened" questions: read_document the event's article with a focus; the reason is in its text.
-- LA 2028 questions about incidents, times, venues, schedules, entries, participants, nationality or disputed results: get source_records (event, athlete or a few words; a date goes in published_on) as well as the event article.
+- LA 2028 questions about incidents, times, venues, schedules, entries, participants, nationality or disputed results: get source_records for the event or athlete (all of them, not a filtered few) as well as the event article; a date goes in published_on.
 
 WEIGHING SOURCES
 - An official decision (jury result, signed or certified record, binding bulletin, federation notice, the event article's final result) outranks provisional displays, drafts, superseded schedules and unofficial reports (blogs, fan posts, aggregators, newsletters, headlines, tourism sites, automated emails).

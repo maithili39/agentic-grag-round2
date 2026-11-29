@@ -87,6 +87,62 @@ def _medals(e: dict) -> str:
     return " · ".join(parts) if parts else "no medallists stated"
 
 
+INLINE_SOURCES = 6  # a single event's or athlete's records are short: show them whole
+
+
+def _linked_sources(rows, lead: str = "source records", inline: bool = False) -> tuple[str, list[str]]:
+    """Source records linked in the graph ("id | published | publisher | signed |
+    title | body"), oldest first. Returns the text and the ids whose text it shows.
+
+    For a list of events only the records' names are given, with how to read
+    them; for one event or athlete (inline) up to INLINE_SOURCES records are
+    shown in full, so the evidence that may contradict the article is in front
+    of the model in the same step. A record is returned as evidence (citable)
+    only when its text was shown.
+    """
+    parsed = []
+    for r in rows or []:
+        parts = [p.strip() for p in str(r).split(" | ")]
+        if len(parts) >= 6:  # an athlete's rows carry the athlete's name first
+            parsed.append(parts[-6:])
+    if not parsed:
+        return "", []
+    parsed.sort(key=lambda p: p[1])
+    if inline and len(parsed) <= INLINE_SOURCES:
+        lines = [f"{lead} ({len(parsed)}, oldest first; they may disagree with each other or with the article):"]
+        for rid, published, publisher, signed, title, body in parsed:
+            lines.append(f"  [{rid}] published {published} | publisher: {publisher} | "
+                         f"signed/certified/binding: {'yes' if signed == 'signed' else 'no'}\n"
+                         f"    title: {title}\n    text: {body}")
+        return "\n".join(lines), [p[0] for p in parsed]
+    names = "; ".join(f"{p[0]} ({p[1]}, {p[2]})" for p in parsed)
+    return (f"{lead} ({len(parsed)}): {names}. They may disagree with each other or with the article; "
+            f"read them with source_records"), []
+
+
+_MONTH = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july", "august", "september",
+     "october", "november", "december"], 1)}
+
+
+def parse_date(text) -> str:
+    """A date as the model or a question writes it -> "YYYY-MM-DD", or "-MM-DD"
+    when no year is given (matched inside the stored local timestamp)."""
+    s = str(text or "").strip().lower()
+    if not s:
+        return ""
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        return m.group(0)
+    year = re.search(r"\b(19|20)\d\d\b", s)
+    day = re.search(r"\b([0-3]?\d)(?:st|nd|rd|th)?\b", re.sub(r"\b(19|20)\d\d\b", " ", s))
+    month = next((n for name, n in _MONTH.items() if re.search(rf"\b{name[:3]}[a-z]*\b", s)), None)
+    if not (month and day):
+        raise ToolError(f"cannot read the date {text!r}; use YYYY-MM-DD")
+    md = f"-{month:02d}-{int(day.group(1)):02d}"
+    return f"{year.group(0)}{md}" if year else md
+
+
 def _event_line(e: dict) -> str:
     bits = [f"[{e['id']}] {_short_title(e.get('title', ''))}"]
     if _present(e.get("venue")):
@@ -101,7 +157,9 @@ def _event_line(e: dict) -> str:
     if _present(e.get("win_value")):
         bits.append(f"winning mark {e['win_value']}")
     bits.append(_medals(e))
-    return " | ".join(bits)
+    line = " | ".join(bits)
+    linked, _ = _linked_sources(e.get("sources"))
+    return f"{line}\n    {linked}" if linked else line
 
 
 class Tools:
@@ -220,11 +278,17 @@ class Tools:
             head += f"; {'lowest' if params['ascending'] else 'highest'} {key} = {extreme} ({len(tied)} event(s))"
         if len(events) < matched:
             head += f"; showing {len(events)}"
-        lines = [head] + [_event_line(e) for e in events]
+        shown_sources: list[str] = []
+        if len(events) == 1:  # one event: its linked records in full
+            linked, shown_sources = _linked_sources(events[0].get("sources"), "source records about this event",
+                                                    inline=True)
+            lines = [head, _event_line({**events[0], "sources": []})] + ([linked] if linked else [])
+        else:
+            lines = [head] + [_event_line(e) for e in events]
         if near and events and extra(events[0]) == 0:
             lines.append("Not shown, longer names that also contain these words: " + "; ".join(
                 sorted({f"{e.get('event_name')} ({e.get('year')})" for e in near})[:15]))
-        return ToolOutput("\n".join(lines), [e["id"] for e in events])
+        return ToolOutput("\n".join(lines), [e["id"] for e in events] + shown_sources)
 
     def _no_events(self, trace: Trace, params: dict) -> ToolOutput:
         """An empty lookup, with the names of the events that do exist under the
@@ -465,6 +529,13 @@ class Tools:
                     f"{p['event_year']} {_short_title(p['title']).split(' – ', 1)[-1]}: {p['place']} "
                     f"({p['noc']}{', ' + p['mark'] if p['mark'] else ''}) [{p['event_id']}]" for p in places))
                 cited += [p["event_id"] for p in places]
+            mine_src = [r for r in (_val(call.result, "source_records", []) or [])
+                        if str(r).split(" | ", 1)[0] == a.get("name")]
+            linked, shown = _linked_sources(mine_src, "source records mentioning this athlete",
+                                            inline=len(athletes) == 1)
+            if linked:
+                lines.append("  " + linked)
+                cited += shown
         return ToolOutput("\n".join(lines), cited)
 
     def t_games_step(self, trace: Trace, year=None, season=None, direction="next", steps=1) -> ToolOutput:
@@ -507,10 +578,14 @@ class Tools:
             return ToolOutput(f"no document {doc_id}", status="empty")
         d = docs[0]
         head = f"[{doc_id}] {d.get('title')} (kind {d.get('kind')}, ~{d.get('approx_tokens')} tokens)"
+        linked, linked_ids = _linked_sources(_val(call.result, "source_records", []),
+                                             "source records about this event", inline=True)
+        if linked:
+            head += f"\n{linked}"
         budget_chars = int(_int(max_tokens) or 1600) * 4
         if sum(len(c.get("text", "")) for c in chunks) <= budget_chars + 400:
             body = _join_chunks([c["text"] for c in chunks])
-            return ToolOutput(f"{prefix}{head}\n{body}", [doc_id])
+            return ToolOutput(f"{prefix}{head}\n{body}", [doc_id] + linked_ids)
         focus_w = [w for w in query_words(focus, FILLER | _STOP) if len(w) > 1]
         scored = []
         for c in chunks:
@@ -525,76 +600,131 @@ class Tools:
         parts = [f"--- passage {i} of {len(chunks)} ---\n{chunks[i]['text']}" for i in sorted(picked)
                  if i < len(chunks)]
         return ToolOutput(f"{prefix}{head}; showing the opening and the passages matching the focus "
-                          f"({', '.join(focus_w) or 'none'})\n" + "\n".join(parts), [doc_id])
+                          f"({', '.join(focus_w) or 'none'})\n" + "\n".join(parts), [doc_id] + linked_ids)
 
-    def t_text_search(self, trace: Trace, terms=None, kind=None, limit=6) -> ToolOutput:
-        """Passages containing every word given; degrades gracefully when nothing does.
-
-        Words, not phrases: the model tends to pass a sentence as one term, which
-        matches nothing. A `kind` filter that hides every hit is dropped and the
-        search repeated, and if no passage has all the words, TigerGraph's vector
-        index supplies the nearest passages instead, labelled as such.
-        """
+    @staticmethod
+    def _search_words(terms) -> list[str]:
+        """Folded words of the terms: the model often passes a phrase as one term."""
         if isinstance(terms, str):
             terms = [terms]
-        folded: list[str] = []
+        out: list[str] = []
         drop = _STOP | {"the", "a", "an", "of", "in", "at"}
         for t in terms or []:
             for w in words(t):
-                if w not in drop and w not in folded:
-                    folded.append(w)
+                if w not in drop and w not in out:
+                    out.append(w)
+        return out
+
+    def t_text_search(self, trace: Trace, terms=None, kind=None, limit=6) -> ToolOutput:
+        """Hybrid retrieval: word matches fused with vector similarity.
+
+        Two rankings of documents, both from TigerGraph: passages by how many of
+        the words they contain as whole words (`text_search`), and passages by
+        embedding similarity to the same words (`vector_search`). They are fused
+        by reciprocal rank (score = sum of 1 / (60 + rank)), so a passage that
+        paraphrases the question ("42 shooters" for "42 competitors") still
+        surfaces, and exact names still win. A `kind` filter that hides every
+        word match is dropped for both rankings, and the result says so.
+        """
+        folded = self._search_words(terms)
         if not folded:
             raise ToolError("terms is required (a few distinctive words)")
         kind = (kind or "").lower()
-        call = trace.tg_query("text_search", "text_search", {"terms": folded, "kind": kind, "lim": 40})
+
+        def whole_words(c: dict) -> int:
+            text = fold(f"{c.get('title', '')} {c.get('text', '')}")
+            return sum(1 for w in folded if re.search(rf"(?<![a-z0-9]){re.escape(w)}(?![a-z0-9])", text))
+
+        call = trace.tg_query("text_search", "text_search",
+                              {"terms": folded, "kind": kind, "min_hits": 1, "lim": 60})
         chunks = _rows(call.result, "chunks")
         note = ""
-        if not chunks and kind:
-            call = trace.tg_query("text_search", "text_search", {"terms": folded, "kind": "", "lim": 40})
-            chunks = _rows(call.result, "chunks")
-            note = f" (nothing of kind {kind}; searched all kinds)"
-        if not chunks:
-            out = self.t_semantic_search(trace, query=" ".join(str(t) for t in terms), kind="", k=5)
-            prefix = f"no passage contains all of {folded}; nearest passages by vector similarity instead:\n"
-            return ToolOutput(prefix + out.text, out.doc_ids, status=out.status)
-        by_doc: dict[str, list[dict]] = defaultdict(list)
-        for c in chunks:
-            by_doc[c["doc_id"]].append(c)
-        ranked = sorted(by_doc.items(), key=lambda kv: (-len(kv[1]), kv[0]))
-        top = ranked[:_int(limit) or 8]
-        lines = [f"{len(by_doc)} document(s) contain all of {folded}{note}"
-                 + (" (first 40 matching passages scanned)" if _val(call.result, "chunks_matched", 0) > 40 else "")]
-        for doc_id, cs in top:
-            c = max(cs, key=lambda x: _window_score(x["text"], folded))
-            lines.append(f"[{doc_id}] {c.get('title')} ({c.get('kind')}): …{_best_window(c['text'], folded)}…")
-        return ToolOutput("\n".join(lines), [d for d, _ in top])
+        # A kind filter is a guess about where the answer is ("Who directed
+        # Cocoon?" is answered in a person article, not a film's). When no
+        # passage of that kind has every word, every kind is searched too.
+        if kind and not any(whole_words(c) == len(folded) for c in chunks):
+            call = trace.tg_query("text_search", "text_search",
+                                  {"terms": folded, "kind": "", "min_hits": 1, "lim": 60})
+            seen = {c["id"] for c in chunks}
+            chunks += [c for c in _rows(call.result, "chunks") if c["id"] not in seen]
+            note, kind = f" (no {kind} passage has every word; all kinds searched too)", ""
 
-    def t_semantic_search(self, trace: Trace, query=None, kind=None, k=5) -> ToolOutput:
-        if not query:
-            raise ToolError("query is required")
+        # word ranking: whole-word matches first, then substring matches
+        best: dict[str, tuple[int, int, dict]] = {}
+        for c in chunks:
+            whole = whole_words(c)
+            key = (whole, int(c.get("hits", 0)))
+            if c["doc_id"] not in best or key > best[c["doc_id"]][:2]:
+                best[c["doc_id"]] = (*key, c)
+        lexical = [d for d, v in sorted(best.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0])) if v[0] > 0]
+
+        hits, scores = self._vector(trace, " ".join(folded), kind, 8)
+        semantic = list(dict.fromkeys(h["doc_id"] for h in hits))
+        first_hit = {}
+        for h in hits:
+            first_hit.setdefault(h["doc_id"], h)
+
+        fused: dict[str, float] = defaultdict(float)
+        for ranking in (lexical, semantic):
+            for rank, d in enumerate(ranking):
+                fused[d] += 1.0 / (60 + rank)
+        top = sorted(fused, key=lambda d: (-fused[d], d))[:_int(limit) or 6]
+        if not top:
+            return ToolOutput(f"nothing matches {folded}{note}", status="empty")
+        lines = [f"{len(lexical)} document(s) contain some of {folded} as whole words{note}; "
+                 f"ranked together with vector similarity (best first)"]
+        for d in top:
+            if d in best and best[d][0] > 0:
+                whole, _, c = best[d]
+                how = f"{whole}/{len(folded)} words"
+                if d in first_hit:
+                    how += f", similarity {scores[first_hit[d]['id']]:.2f}"
+                lines.append(f"[{d}] {c.get('title')} ({c.get('kind')}; {how}): "
+                             f"…{_best_window(c['text'], folded)}…")
+            else:
+                h = first_hit[d]
+                lines.append(f"[{d}] {h.get('title')} ({h.get('kind')}; similar, "
+                             f"{scores[h['id']]:.2f}): {h['text'][:600]}")
+        return ToolOutput("\n".join(lines), top)
+
+    def _vector(self, trace: Trace, query: str, kind: str, k: int) -> tuple[list[dict], dict[str, float]]:
+        """Nearest passages from TigerGraph's vector index, best first, with similarities."""
         from agentic.ingest.vectors import embed_query
         started, ts = time.perf_counter(), now_iso()
         qv = embed_query(str(query))
         trace.local("embed_query", started, ts, model="BAAI/bge-small-en-v1.5", dims=len(qv))
-        k = min(_int(k) or 5, 10)
-        call = trace.tg_query("semantic_search", "vector_search",
-                              {"qv": qv, "k": k, "kind": (kind or "").lower()})
+        call = trace.tg_query("semantic_search", "vector_search", {"qv": qv, "k": k, "kind": kind})
         hits = _rows(call.result, "hits")
         dist = _val(call.result, "distances", {}) or {}
+        hits.sort(key=lambda h: dist.get(h["id"], 1.0))
+        return hits, {h["id"]: 1.0 - float(dist.get(h["id"], 1.0)) for h in hits}
+
+    def t_semantic_search(self, trace: Trace, query=None, kind=None, k=5) -> ToolOutput:
+        if not query:
+            raise ToolError("query is required")
+        hits, scores = self._vector(trace, str(query), (kind or "").lower(), min(_int(k) or 5, 10))
         if not hits:
             return ToolOutput("no similar passages", status="empty")
-        hits.sort(key=lambda h: dist.get(h["id"], 1.0))
         lines = [f"{len(hits)} most similar passages to {query!r}" + (f" (kind {kind})" if kind else "")]
         for h in hits:
-            score = 1.0 - float(dist.get(h["id"], 1.0))
-            lines.append(f"[{h['doc_id']}] {h.get('title')} ({h.get('kind')}, similarity {score:.2f}): "
+            lines.append(f"[{h['doc_id']}] {h.get('title')} ({h.get('kind')}, similarity {scores[h['id']]:.2f}): "
                          f"{h['text'][:900]}")
         return ToolOutput("\n".join(lines), list(dict.fromkeys(h["doc_id"] for h in hits)))
 
     def t_source_records(self, trace: Trace, event_id=None, athlete=None, terms=None,
                          published_on=None, sport=None, year=None, event=None) -> ToolOutput:
-        if isinstance(terms, str):
-            terms = [terms]
+        """Source records in scope (an event or an athlete), or found by words and date.
+
+        A scope returns every record about the event or mentioning the athlete,
+        oldest first, with the words and date used only to mark which records
+        match them: the record that settles a dispute rarely repeats the
+        question's words. Without a scope, a search that finds nothing is
+        relaxed one filter at a time (the date, then the words), and the result
+        says which filter was dropped.
+        """
+        words_ = self._search_words(terms)
+        date = parse_date(published_on)
+        athlete_w = query_words(athlete, frozenset())
         event_ids = [event_id] if event_id else []
         if not event_id and event:
             event_ids = [e["id"] for e in self._resolve_events(trace, "source_records", sport, None,
@@ -602,27 +732,52 @@ class Tools:
             if not event_ids:
                 return ToolOutput(f"no event matches event={event!r}; try athlete or terms",
                                   status="empty")
-        records: dict[str, dict] = {}
-        for eid in event_ids or [""]:
-            params = {"event_id": eid, "athlete_words": query_words(athlete, frozenset()),
-                      "terms": [fold(t) for t in (terms or []) if fold(t)],
-                      "published_on": (published_on or "").strip()}
-            call = trace.tg_query("source_records", "sources", params)
-            for r in _rows(call.result, "records"):
-                records[r["id"]] = r
-        records = sorted(records.values(), key=lambda r: r.get("published_utc", ""))
+        scoped = bool(event_ids or athlete_w)
+
+        def fetch(ws: list[str], d: str) -> dict[str, dict]:
+            found: dict[str, dict] = {}
+            for eid in event_ids or [""]:
+                params = {"event_id": eid, "athlete_words": athlete_w, "terms": ws, "published_on": d}
+                call = trace.tg_query("source_records", "sources", params)
+                for r in _rows(call.result, "records"):
+                    found[r["id"]] = r
+            return found
+
+        records = fetch(words_, date)
+        note = ""
+        if not records and not scoped and date and words_:
+            records, note = fetch(words_, ""), f"nothing published on {date} contains these words; date dropped"
+        if not records and not scoped and date and words_:
+            records, note = fetch([], date), f"no record contains {words_}; showing records published on {date}"
         if not records:
-            return ToolOutput("no source records match "
-                              f"(event {event_ids or '-'}, athlete {athlete or '-'}, terms {terms or '-'}, "
-                              f"published {published_on or '-'})", status="empty")
-        lines = [f"{len(records)} source record(s), oldest first:"]
-        for r in records:
+            scope = (f"event {', '.join(event_ids)}" if event_ids else "") + (f" athlete {athlete}" if athlete_w else "")
+            if scoped:
+                return ToolOutput(f"no source records are linked to {scope.strip()} in the graph; "
+                                  f"text_search can still find records that name it differently", status="empty")
+            return ToolOutput(f"no source records match words {words_ or '-'} published {date or '-'}",
+                              status="empty")
+        ranked = sorted(records.values(), key=lambda r: r.get("published_utc", ""))
+        if not scoped and len(ranked) > 10:  # an unscoped word search: keep the best matches
+            keep = {r["id"] for r in sorted(ranked, key=lambda r: -int(r.get("thits", 0)))[:10]}
+            ranked = [r for r in ranked if r["id"] in keep]
+        head = f"{len(ranked)} source record(s){' in scope' if scoped else ''}, oldest first"
+        if note:
+            head += f" ({note})"
+        lines = [head + ":"]
+        for r in ranked:
+            marks = []
+            if words_:
+                marks.append(f"contains {int(r.get('thits', 0))}/{len(words_)} of the words")
+            if date:
+                marks.append("published on the date asked" if date in str(r.get("published_local", ""))
+                             else "published on another date")
             about = "; ".join(sorted(r.get("about") or [])) or "no linked event"
             lines.append(f"[{r['id']}] published {r.get('published_local')} ({r.get('published_utc')}) | "
                          f"publisher: {r.get('publisher')} | signed/certified/binding: "
-                         f"{'yes' if r.get('is_signed') else 'no'}\n  title: {r.get('title')}\n"
-                         f"  text: {r.get('body')}\n  about: {about}")
-        return ToolOutput("\n".join(lines), [r["id"] for r in records])
+                         f"{'yes' if r.get('is_signed') else 'no'}"
+                         + (f" | {'; '.join(marks)}" if marks else "")
+                         + f"\n  title: {r.get('title')}\n  text: {r.get('body')}\n  about: {about}")
+        return ToolOutput("\n".join(lines), [r["id"] for r in ranked])
 
     # ── films and people ─────────────────────────────────────────────────────
     def t_find_films(self, trace: Trace, title=None, person=None, role="director", year_from=None,

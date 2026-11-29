@@ -59,6 +59,8 @@ def judge(questions: Path, answers_path: Path, meta: Path | None = None, llm=Non
 
     refs = references(questions, meta)
     answers = load(answers_path)
+    if not answers:
+        raise SystemExit(f"{answers_path} has no answers to grade")
     nations = Nations.load(ROOT / "eval" / "ioc_codes.json")
     cache = GraderCache(DATA_DIR / "grader_cache.jsonl")
     llm = llm or LLM()
