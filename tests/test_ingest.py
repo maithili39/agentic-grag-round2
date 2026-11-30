@@ -6,9 +6,17 @@ from __future__ import annotations
 
 from datetime import date
 
-from agentic.ingest.build_graph import Graph, add_event, add_officeholder, add_source, link_sources
+from agentic.ingest.build_graph import (
+    Graph,
+    add_event,
+    add_officeholder,
+    add_source,
+    event_genders,
+    link_sources,
+)
 from agentic.ingest.parse import (
     describe_duration,
+    first_sentence,
     infobox_blocks,
     medal_cells,
     parse_date,
@@ -16,6 +24,7 @@ from agentic.ingest.parse import (
     parse_results_table,
     parse_source_record,
     split_names,
+    stated_gender,
 )
 from agentic.text import fold, query_words, word_key, words
 
@@ -115,6 +124,53 @@ def test_same_event_across_years_shares_one_series():
     add_event(g, _event("Q2", "Judo", 2016, "Men's +100kg", "Teddy Riner", "FRA"), by_games)
     series = {v["series_id"] for (t, _), v in g.vertices.items() if t == "Event"}
     assert len(series) == 1
+
+
+def _article(doc_id, sport, year, event, infobox_event, lead):
+    return {"doc_id": doc_id, "title": f"{sport} at the {year} Summer Olympics – {event}",
+            "text": f"[Infobox Olympic event]\n  event: {infobox_event}\n  games: {year} Summer\n"
+                    f"  gold: A {doc_id}\n  goldNOC: AAA\n  nations: 20\n\n{lead} Second sentence."}
+
+
+def test_the_gender_an_event_article_states_for_itself():
+    assert stated_gender("Men's 60 kg") == "men"
+    assert stated_gender("Light flyweight", "Light flyweight boxing",
+                         "The men's light flyweight event was part of the boxing programme.") == "men"
+    assert stated_gender("Individual", "Men's biathlon individual", "") == "men"
+    assert stated_gender("470", "470", "The Mixed 470 was a sailing event.") == "mixed"
+    # A gender word that does not name the event is not its gender; nothing is guessed.
+    assert stated_gender("Individual dressage", "Individual dressage",
+                         "The individual dressage was open to both men and women.") == ""
+    assert stated_gender("Doubles", "Doubles", "The doubles luge took place on 15 February.") == ""
+    assert first_sentence("The men's event was held in Seoul. 34 boxers competed.") == \
+        "The men's event was held in Seoul."
+    assert first_sentence("Boxers up to 48.5 kg took part. It ran a week.") == "Boxers up to 48.5 kg took part."
+
+
+def test_an_ungendered_title_joins_its_gendered_series_only_when_its_articles_agree():
+    from collections import defaultdict
+    docs = [
+        _article("B88", "Boxing", 1988, "Light flyweight", "Light flyweight boxing", "The men's light flyweight event ran."),
+        _article("B96", "Boxing", 1996, "Light flyweight", "Light flyweight boxing", "The light flyweight class ran."),
+        _article("B12", "Boxing", 2012, "Men's light flyweight", "Men's light flyweight", "It ran."),
+        # Articles that disagree describe different events: left as they are.
+        _article("S88", "Sailing", 1988, "Finn", "Finn", "The Mixed Finn was a sailing event."),
+        _article("S96", "Sailing", 1996, "Finn", "Finn", "The men's Finn was a sailing event."),
+        # No article states a gender: nothing is guessed.
+        _article("L02", "Luge", 2002, "Doubles", "Doubles", "The doubles luge took place."),
+    ]
+    genders = event_genders(docs)
+    assert genders == {"B88": "men", "B96": "men"}
+    g, by_games = Graph(), defaultdict(dict)
+    for d in docs:
+        add_event(g, d, by_games, genders.get(d["doc_id"], ""))
+    ev = {vid: v for (t, vid), v in g.vertices.items() if t == "Event"}
+    assert ev["B88"]["series_id"] == ev["B96"]["series_id"] == ev["B12"]["series_id"] == "boxing|summer|men light flyweight"
+    assert ev["B88"]["event_name"] == "Light flyweight"            # as titled; source linking reads this
+    assert " men " in ev["B96"]["words"]                            # "men's light flyweight" now finds 1996
+    assert ev["S88"]["series_id"] == ev["S96"]["series_id"] == "sailing|summer|finn"
+    assert ev["L02"]["series_id"] == "luge|summer|doubles"
+    assert g.vertices[("EventSeries", "boxing|summer|men light flyweight")]["name"] == "Men's light flyweight"
 
 
 def test_unlabelled_office_block_continues_the_office_above_it():

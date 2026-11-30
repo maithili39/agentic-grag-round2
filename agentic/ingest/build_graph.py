@@ -28,9 +28,13 @@ from pathlib import Path
 
 from agentic.config import GRAPH_DIR
 from agentic.ingest.parse import (
+    GENDER_LABEL,
+    GENDERS,
     OLYMPIC,
+    body_text,
     describe_duration,
     first_block,
+    first_sentence,
     infobox_blocks,
     infobox_kind,
     medal_cells,
@@ -41,6 +45,7 @@ from agentic.ingest.parse import (
     parse_results_table,
     parse_source_record,
     split_names,
+    stated_gender,
 )
 from agentic.text import fold, slug, word_key, words
 
@@ -121,7 +126,42 @@ def infobox_text(text: str, limit: int = 2500) -> str:
 
 
 # ── Olympic events ──────────────────────────────────────────────────────────
-def add_event(g: Graph, doc: dict, athletes_by_games: dict) -> None:
+def event_genders(docs: list[dict]) -> dict[str, str]:
+    """The gender each event article's title omits, where the articles settle it.
+
+    Older titles omit a gender that later ones carry once a women's event of the
+    same name exists: "Light flyweight" (1988-2004), "Men's light flyweight"
+    (2012-2016). Without it the two are filed as different events, and a trend
+    or repeat-winner answer covers half the editions. The articles that share an
+    ungendered title (same sport, season and name) are one group; the gender is
+    what their own infobox or opening sentence states (parse.stated_gender):
+
+    * all that state one agree: it is the group's gender, including members
+      that state none (the same title at another Games is the same event);
+    * they disagree ("Finn" was an open event in some Games and a men's one in
+      others): the articles describe different events, the group is left as is;
+    * none states one: nothing is guessed.
+
+    Returns doc_id -> "men" | "women" | "mixed" for the settled groups only.
+    """
+    groups: dict[tuple, list[tuple[str, str]]] = defaultdict(list)
+    for doc in docs:
+        t = parse_event_title(doc["title"]) if doc_kind(doc) == "olympic_event" else None
+        if not t or words(t["event"])[:1] in {(x,) for x in GENDERS}:
+            continue
+        fields = first_block(doc["text"], OLYMPIC)
+        stated = stated_gender(t["event"], fields.get("event"), first_sentence(body_text(doc["text"])))
+        groups[(fold(t["sport"]), t["season"].lower(), words(t["event"]))].append((doc["doc_id"], stated))
+    settled: dict[str, str] = {}
+    for members in groups.values():
+        said = {gender for _, gender in members if gender}
+        if len(said) == 1:
+            gender = said.pop()
+            settled.update((doc_id, gender) for doc_id, _ in members)
+    return settled
+
+
+def add_event(g: Graph, doc: dict, athletes_by_games: dict, gender: str = "") -> None:
     t = parse_event_title(doc["title"])
     fields = first_block(doc["text"], OLYMPIC)
     sport, year, season, name = t["sport"], t["year"], t["season"], t["event"]
@@ -132,11 +172,14 @@ def add_event(g: Graph, doc: dict, athletes_by_games: dict) -> None:
     cells = medal_cells(fields)
     gold_names = split_names(next((raw for c, raw, _ in cells if c == "gold"), ""))
     team = bool(teams) or unit == "teams" or len(gold_names) > 1
-    series_id = f"{fold(sport)}|{season.lower()}|{' '.join(words(name))}"
+    # event_name stays as titled; the series key and the search words carry the
+    # gender the title omits when the articles settle it (event_genders).
+    named = f"{GENDER_LABEL[gender]} {name[:1].lower()}{name[1:]}" if gender else name
+    series_id = f"{fold(sport)}|{season.lower()}|{' '.join(words(named))}"
     eid = doc["doc_id"]
 
     attrs = {
-        "title": doc["title"], "sport": sport, "event_name": name, "words": word_key(name),
+        "title": doc["title"], "sport": sport, "event_name": name, "words": word_key(named),
         "games_id": games_id, "year": year, "season": season,
         "venue": fields.get("venue") or fields.get("venues"),
         "date_raw": fields.get("date") or fields.get("dates"),
@@ -159,8 +202,8 @@ def add_event(g: Graph, doc: dict, athletes_by_games: dict) -> None:
     g.edge("AT_GAMES", "Event", eid, "Games", games_id)
     g.vertex("Sport", slug(sport), name=sport, words=word_key(sport))
     g.edge("IN_SPORT", "Event", eid, "Sport", slug(sport))
-    g.vertex("EventSeries", series_id, sport=sport, season=season, name=name,
-             words=word_key(name))
+    g.vertex("EventSeries", series_id, sport=sport, season=season, name=named,
+             words=word_key(named))
     g.edge("IN_SERIES", "Event", eid, "EventSeries", series_id)
     venue = attrs["venue"]
     if venue:
@@ -500,6 +543,7 @@ def build(corpus: Path, with_claims: bool = True) -> Graph:
     kinds: Counter = Counter()
     with corpus.open(encoding="utf-8") as f:
         docs = [json.loads(line) for line in f if line.strip()]
+    genders = event_genders(docs)
     for doc in docs:
         kind = doc_kind(doc)
         kinds[kind] += 1
@@ -508,7 +552,7 @@ def build(corpus: Path, with_claims: bool = True) -> Graph:
                  approx_tokens=doc.get("approx_tokens") or 0,
                  infobox=infobox_text(doc["text"]) if kind != "source_record" else "")
         if kind == "olympic_event":
-            add_event(g, doc, athletes_by_games)
+            add_event(g, doc, athletes_by_games, genders.get(doc["doc_id"], ""))
         elif kind == "film":
             add_film(g, doc)
         elif kind == "officeholder":

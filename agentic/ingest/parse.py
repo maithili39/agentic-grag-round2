@@ -14,6 +14,8 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, datetime, timedelta, timezone
 
+from agentic.text import words
+
 _BLOCK_RE = re.compile(r"^\[Infobox ([^\]]+)\]\s*$")
 _FIELD_RE = re.compile(r"^\s+([A-Za-z_][A-Za-z0-9_/]*):\s*(.*)$")
 
@@ -83,6 +85,46 @@ def parse_event_title(title: str) -> dict | None:
         return None
     return {"sport": m.group("sport").strip(), "year": int(m.group("year")),
             "season": m.group("season"), "event": m.group("event").strip()}
+
+
+GENDERS = ("men", "women", "mixed")
+GENDER_LABEL = {"men": "Men's", "women": "Women's", "mixed": "Mixed"}
+_NAME_REACH = 4  # words that may stand between a gender word and the event's name ("men's 20 kilometre individual")
+
+
+def _in_order(sub: tuple[str, ...], seq: tuple[str, ...]) -> bool:
+    it = iter(seq)
+    return all(w in it for w in sub)
+
+
+def first_sentence(prose: str) -> str:
+    """The article's opening sentence: "The men's light flyweight event was part of ..."."""
+    text = " ".join(prose.split())
+    return re.split(r"(?<=[a-z0-9)][.!?])\s+(?=[A-Z0-9])", text, maxsplit=1)[0] if text else ""
+
+
+def stated_gender(name: str, *texts: str | None) -> str:
+    """The gender an event's own article states for it: "men", "women", "mixed" or "".
+
+    Older articles title an event without the gender ("Light flyweight") that
+    later ones carry once a women's event of the same name exists ("Men's light
+    flyweight"); their infobox or opening sentence usually still says it ("The
+    men's light flyweight event was part of the boxing programme"). Read in order:
+    the title's event name, then each text given (infobox `event`, opening
+    sentence). In a text, a gender word counts only when it names this event,
+    i.e. the event's name words follow it, in order, within a few words: "The
+    Mixed 470 was" counts, "open to both men and women" does not. Nothing is
+    guessed: an article that states no gender gives "".
+    """
+    name_w = words(name)
+    if name_w and name_w[0] in GENDERS:
+        return name_w[0]
+    for text in texts:
+        w = words(text)
+        for i, x in enumerate(w):
+            if x in GENDERS and name_w and _in_order(name_w, w[i + 1:i + 1 + len(name_w) + _NAME_REACH]):
+                return x
+    return ""
 
 
 _COUNT_RE = re.compile(r"^\s*(\d[\d,]*)\s*(.*)$")
