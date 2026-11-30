@@ -43,14 +43,17 @@ NOT_ESTABLISHED = "not established"
 _NE_WORDS = re.compile(r"\b(not established|not recorded|no data|unknown|not certified|cannot be certified|"
                        r"could not be verified|not verified|unconfirmed|no official|none recorded)\b", re.I)
 _ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2})?\s*(Z|[+-−]\d{2}:?\d{2})?$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NUMBER = re.compile(r"^(?:approx\.?|about|around|c\.)?\s*(\d+(?:[.,:]\d+)*)\b")
 
 
 def norm_value(value) -> str:
-    """Comparable form: times to UTC, numbers bare, names as folded words."""
+    """Comparable form: times to UTC, dates as dates, numbers bare, names as folded words."""
     s = str(value if value is not None else "").strip()
     if not s or _NE_WORDS.search(s):
         return NOT_ESTABLISHED
+    if _ISO_DATE.match(s):  # a day with no time ("effective 1 February 2029"); not the number 2029
+        return s
     m = _ISO.match(s)
     if m:
         y, mo, d, hh, mi, tz = m.groups()

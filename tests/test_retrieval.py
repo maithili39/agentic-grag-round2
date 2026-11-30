@@ -64,6 +64,7 @@ def test_effective_times_are_shown_in_the_records_own_zone():
     rec = {"published_local": "2028-07-23 22:15 PDT", "published_utc": "2028-07-24T05:15Z"}
     assert _local_time("2028-07-24T05:15Z", rec) == "22:15 PDT on 23 July 2028"
     assert _local_time("", rec) == ""
+    assert _local_time("2029-02-01", rec) == "1 February 2029"  # a day with no time of day
 
 
 def test_dates_are_read_as_questions_write_them():
