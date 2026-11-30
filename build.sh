@@ -4,7 +4,9 @@
 #   1. Python environment from the lock file (uv if present, else venv + pip)
 #   2. TigerGraph: starts the local Community Edition container unless TG_HOST
 #      in .env points somewhere else (e.g. TigerGraph Cloud)
-#   3. corpus -> typed property graph (deterministic, no LLM)
+#   3. corpus -> typed property graph, with the claims layer (deterministic; the
+#      claims of source records come from a committed cache, so no LLM call
+#      unless a record's text is new)
 #   4. corpus -> chunks + local embeddings (cached; only new text is embedded)
 #   5. schema, installed queries, bulk load, count check -> submission/graph_counts.json
 set -euo pipefail
@@ -34,6 +36,8 @@ fi
 echo "== waiting for TigerGraph"
 .venv/bin/python -m agentic.tg.wait
 
+echo "== source-record claims (cached in agentic/ingest/claims_cache.jsonl; the LLM only for new text)"
+.venv/bin/python -m agentic.ingest.claims "$CORPUS"
 echo "== building the graph from $CORPUS"
 .venv/bin/python -m agentic.ingest.build_graph "$CORPUS"
 echo "== chunking and embedding"

@@ -352,6 +352,24 @@ CREATE OR REPLACE QUERY sources(
           S.@about, S.@thits] AS records;
 }
 
+CREATE OR REPLACE QUERY event_claims(STRING event_id, STRING attribute = "") FOR GRAPH {graph} SYNTAX v2 {
+  // Every claim made about one event (by its article and by the source records
+  // about it), with the resolution stored at build time (status, reasons) and
+  // the claim-to-claim edges that carry it.
+  SetAccum<STRING> @@supersedes;
+  SetAccum<STRING> @@repeats;
+  SetAccum<STRING> @@confirms;
+  Evs = {Event.*};
+  E = SELECT e FROM Evs:e WHERE e.id == event_id;
+  C = SELECT c FROM E:e -(<CLAIM_OF)- Claim:c WHERE attribute == "" OR c.attribute == attribute;
+  S = SELECT d FROM C:c -(SUPERSEDES>:x)- Claim:d ACCUM @@supersedes += (c.id + " > " + d.id);
+  R = SELECT d FROM C:c -(REPEATS>:x)- Claim:d ACCUM @@repeats += (c.id + " > " + d.id);
+  K = SELECT d FROM C:c -(CONFIRMS>:x)- Claim:d ACCUM @@confirms += (c.id + " > " + d.id);
+  PRINT E[E.title, E.date_raw] AS event;
+  PRINT C AS claims;
+  PRINT @@supersedes AS supersedes, @@repeats AS repeats, @@confirms AS confirms;
+}
+
 CREATE OR REPLACE QUERY find_films(
     SET<STRING> title_words, SET<STRING> person_words, STRING role = "director",
     INT year_from = 0, INT year_to = 9999, INT lim = 60
