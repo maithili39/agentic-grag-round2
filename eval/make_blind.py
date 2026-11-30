@@ -143,7 +143,7 @@ def main() -> None:
     for e in events:
         members.setdefault(series_of.get(e["id"], ""), []).append(e)
     candidates = []
-    for sid, ms in sorted(members.items()):
+    for _series, ms in sorted(members.items()):
         held = sorted({m["year"] for m in ms})
         if len(held) < 3 or any(m["id"] in used for m in ms):
             continue
