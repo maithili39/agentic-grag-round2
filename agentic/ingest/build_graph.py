@@ -73,6 +73,7 @@ class Graph:
     def __init__(self) -> None:
         self.vertices: dict[tuple[str, str], dict] = {}
         self.edges: dict[tuple, dict] = {}
+        self.sources: list[tuple[dict, dict]] = []  # (source record doc, parsed header)
 
     def vertex(self, vtype: str, vid: str, **attrs) -> str:
         key = (vtype, vid)
@@ -426,8 +427,73 @@ def add_source(g: Graph, doc: dict, meta: dict) -> None:
     g.edge("DESCRIBES", "Doc", doc["doc_id"], "SourceRecord", doc["doc_id"])
 
 
+# ── claims ──────────────────────────────────────────────────────────────────
+def linked_events(g: Graph, source_id: str) -> list[dict]:
+    ids = sorted(dst for (t, _s, src, _d, dst, _), _row in g.edges.items() if t == "ABOUT" and src == source_id)
+    return [g.vertices[("Event", i)] for i in ids]
+
+
+def add_claims(g: Graph, sources: list[tuple[dict, dict]]) -> Counter:
+    """Claim vertices from every source record (cached LLM extraction) and from the
+    articles of the events those records are about, resolved by evidence.py into
+    SUPERSEDES / REPEATS / CONFIRMS edges."""
+    from agentic.ingest.claims import article_claims, load_cache, record_hash, source_claims
+    from agentic.ingest.evidence import PERSON_LEVEL, relation_edges, resolve
+
+    cache = load_cache()
+    claims, missing, problems = [], [], []
+    events_with_sources: dict[str, dict] = {}
+    source_events: dict[str, list[str]] = {}
+    for doc, meta in sources:
+        events = linked_events(g, doc["doc_id"])
+        source_events[doc["doc_id"]] = [e["id"] for e in events]
+        for e in events:
+            events_with_sources[e["id"]] = e
+        row = cache.get(f"{doc['doc_id']}:{record_hash(doc)}")
+        if row is None:
+            missing.append(doc["doc_id"])
+            continue
+        rows, bad = source_claims(doc, meta, events, row["claims"])
+        claims += rows
+        problems += bad
+    if missing:
+        raise SystemExit(f"{len(missing)} source record(s) have no extracted claims ({', '.join(missing[:5])}...): "
+                         f"run `python -m agentic.ingest.claims` (needs the LLM key)")
+    for e in events_with_sources.values():
+        claims += article_claims(e)
+
+    status = {}
+    for r in resolve(claims):
+        status[r["accepted"]["id"]] = ("not established" if r["status"] == "not established" else "accepted", "")
+        for o in r["others"]:
+            status[o["claim"]["id"]] = (o["relation"], "; ".join(o["reasons"]))
+    for c in claims:
+        st, why = status.get(c["id"], ("accepted", ""))
+        g.vertex("Claim", c["id"], **{k: c[k] for k in (
+            "event_id", "attribute", "subject", "value", "value_norm", "replaces", "qualifier", "effective_utc",
+            "quote", "source_id", "source_kind", "publisher", "published_local", "published_utc", "tier",
+            "tier_label", "authority")}, status=st, reasons=why)
+        src_type = "SourceRecord" if c["source_kind"] == "record" else "Event"
+        g.edge("ASSERTS", src_type, c["source_id"], "Claim", c["id"])
+        # A fact about a person belongs to every event its record is about.
+        targets = source_events.get(c["source_id"], []) if c["attribute"] in PERSON_LEVEL else []
+        for eid in sorted(set(targets) | {c["event_id"]}):
+            g.edge("CLAIM_OF", "Claim", c["id"], "Event", eid)
+    for etype, a, b, reason in relation_edges(resolve(claims)):
+        g.edge(etype, "Claim", a, "Claim", b, reason=reason)
+    for p in problems:
+        print(f"  claim dropped: {p}")
+    return Counter(c["source_kind"] for c in claims) + Counter({"dropped": len(problems)})
+
+
 # ── driver ──────────────────────────────────────────────────────────────────
-def build(corpus: Path) -> Graph:
+def build_sources(corpus: Path) -> list[tuple[dict, dict, list[dict]]]:
+    """Each source record with its parsed header and the events it is linked to."""
+    g = build(corpus, with_claims=False)
+    return [(doc, meta, linked_events(g, doc["doc_id"])) for doc, meta in g.sources]
+
+
+def build(corpus: Path, with_claims: bool = True) -> Graph:
     g = Graph()
     athletes_by_games: dict[str, dict[str, str]] = defaultdict(dict)
     sources: list[tuple[dict, dict]] = []
@@ -457,9 +523,12 @@ def build(corpus: Path) -> Graph:
     chain_games(g)
     stats = link_sources(g, sources, athletes_by_games)
     _attach_person_docs(g)
+    g.sources = sources
 
     print(f"documents: {len(docs)}  " + "  ".join(f"{k}={v}" for k, v in kinds.most_common()))
     print(f"source links: {dict(stats)}")
+    if with_claims:
+        print(f"claims: {dict(add_claims(g, sources))}")
     return g
 
 

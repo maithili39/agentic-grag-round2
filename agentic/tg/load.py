@@ -28,6 +28,7 @@ from agentic.tg.client import TG
 
 HERE = Path(__file__).parent
 SCHEMA_FILE = HERE / "schema.gsql"
+CLAIMS_SCHEMA_FILE = HERE / "schema_claims.gsql"
 QUERY_FILE = HERE / "queries.gsql"
 COUNTS_FILE = ROOT / "submission" / "graph_counts.json"
 BATCH = 500
@@ -35,8 +36,8 @@ VECTOR_BATCH = 200
 
 
 def schema_types() -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]]]:
-    """Attribute types per vertex and edge type, read from schema.gsql itself."""
-    text = re.sub(r"//[^\n]*", "", SCHEMA_FILE.read_text())
+    """Attribute types per vertex and edge type, read from the schema files themselves."""
+    text = re.sub(r"//[^\n]*", "", SCHEMA_FILE.read_text() + "\n" + CLAIMS_SCHEMA_FILE.read_text())
     vtypes: dict[str, dict[str, str]] = {}
     etypes: dict[str, dict[str, str]] = {}
     for m in re.finditer(r"ADD (VERTEX|DIRECTED EDGE) (\w+) \(", text):
@@ -83,13 +84,19 @@ def apply_schema(tg: TG, graph: str) -> None:
         present = {v["Name"] for v in tg.conn.getSchema(force=True).get("VertexTypes", [])}
     except Exception:
         present = set()
-    if {"Event", "Chunk", "SourceRecord"} <= present:
+    jobs = []
+    if not {"Event", "Chunk", "SourceRecord"} <= present:
+        jobs.append(("base schema", SCHEMA_FILE))
+    if "Claim" not in present:
+        jobs.append(("claims schema", CLAIMS_SCHEMA_FILE))
+    if not jobs:
         print("schema present")
         return
-    print("applying schema (about a minute)")
-    out = tg.gsql(SCHEMA_FILE.read_text().replace("{graph}", graph).replace("{dim}", str(EMBEDDING_DIM)))
-    if "succeeded" not in out:
-        raise SystemExit(f"schema change failed:\n{out[-2000:]}")
+    for name, path in jobs:
+        print(f"applying {name} (about a minute)")
+        out = tg.gsql(path.read_text().replace("{graph}", graph).replace("{dim}", str(EMBEDDING_DIM)))
+        if "succeeded" not in out:
+            raise SystemExit(f"{name} change failed:\n{out[-2000:]}")
 
 
 def installed_queries(tg: TG, graph: str) -> set[str]:

@@ -1,0 +1,28 @@
+// The claims layer (agentic/ingest/claims.py, evidence.py): one Claim per fact a
+// source record or an event article asserts, and how the claims about the same
+// fact relate. A separate job so that an existing graph gains it without being
+// rebuilt; agentic/tg/load.py applies it when the Claim type is missing.
+//
+//   SourceRecord|Event -ASSERTS-> Claim -CLAIM_OF-> Event
+//   Claim -SUPERSEDES-> Claim   the accepted claim over one it rejects (reason)
+//   Claim -REPEATS->    Claim   a later claim carrying an earlier claim's value
+//   Claim -CONFIRMS->   Claim   agreeing claims from different sources
+
+USE GRAPH {graph}
+
+CREATE SCHEMA_CHANGE JOB add_claims FOR GRAPH {graph} {
+  ADD VERTEX Claim (PRIMARY_ID id STRING, event_id STRING, attribute STRING, subject STRING,
+                    value STRING, value_norm STRING, replaces STRING, qualifier STRING, effective_utc STRING,
+                    quote STRING, source_id STRING, source_kind STRING, publisher STRING,
+                    published_local STRING, published_utc STRING, tier INT, tier_label STRING,
+                    authority STRING, status STRING, reasons STRING)
+    WITH primary_id_as_attribute="true";
+  ADD DIRECTED EDGE ASSERTS (FROM SourceRecord, TO Claim | FROM Event, TO Claim)
+    WITH REVERSE_EDGE="rev_ASSERTS";
+  ADD DIRECTED EDGE CLAIM_OF (FROM Claim, TO Event) WITH REVERSE_EDGE="rev_CLAIM_OF";
+  ADD DIRECTED EDGE SUPERSEDES (FROM Claim, TO Claim, reason STRING) WITH REVERSE_EDGE="rev_SUPERSEDES";
+  ADD DIRECTED EDGE REPEATS (FROM Claim, TO Claim, reason STRING) WITH REVERSE_EDGE="rev_REPEATS";
+  ADD DIRECTED EDGE CONFIRMS (FROM Claim, TO Claim, reason STRING) WITH REVERSE_EDGE="rev_CONFIRMS";
+}
+
+RUN SCHEMA_CHANGE JOB add_claims

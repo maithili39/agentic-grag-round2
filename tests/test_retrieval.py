@@ -59,6 +59,13 @@ def test_chunk_text_drops_the_synthetic_notice_and_writes_out_the_date():
     assert written_date("2028-07-01 09:00 PDT") == "1 July 2028"
 
 
+def test_effective_times_are_shown_in_the_records_own_zone():
+    from agentic.agent.tools import _local_time
+    rec = {"published_local": "2028-07-23 22:15 PDT", "published_utc": "2028-07-24T05:15Z"}
+    assert _local_time("2028-07-24T05:15Z", rec) == "22:15 PDT on 23 July 2028"
+    assert _local_time("", rec) == ""
+
+
 def test_dates_are_read_as_questions_write_them():
     assert parse_date("2028-07-28") == "2028-07-28"
     assert parse_date("July 28") == "-07-28"

@@ -15,6 +15,7 @@ import re
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from agentic.agent.trace import Trace
 from agentic.text import FILLER, fold, query_words, words
@@ -141,6 +142,23 @@ def parse_date(text) -> str:
         raise ToolError(f"cannot read the date {text!r}; use YYYY-MM-DD")
     md = f"-{month:02d}-{int(day.group(1)):02d}"
     return f"{year.group(0)}{md}" if year else md
+
+
+def _local_time(utc: str, c: dict) -> str:
+    """A UTC time in the record's own zone, as answers state it: '22:15 PDT on 23 July 2028'.
+    The zone comes from the record's publication time (local and UTC)."""
+    try:
+        u = datetime.strptime(utc[:16], "%Y-%m-%dT%H:%M")
+    except ValueError:
+        return utc
+    loc, pub = str(c.get("published_local") or ""), str(c.get("published_utc") or "")
+    m = re.match(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*([A-Z]{2,5})?", loc)
+    if not (m and pub):
+        return utc
+    offset = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M") - datetime.strptime(pub[:16], "%Y-%m-%dT%H:%M")
+    t = u + offset
+    month = "January February March April May June July August September October November December".split()
+    return f"{t:%H:%M} {m.group(2) or ''} on {t.day} {month[t.month - 1]} {t.year}".replace("  ", " ")
 
 
 def _event_line(e: dict) -> str:
@@ -778,6 +796,80 @@ class Tools:
                          + (f" | {'; '.join(marks)}" if marks else "")
                          + f"\n  title: {r.get('title')}\n  text: {r.get('body')}\n  about: {about}")
         return ToolOutput("\n".join(lines), [r["id"] for r in ranked])
+
+    def t_evidence(self, trace: Trace, event_id=None, sport=None, year=None, event=None, attribute=None,
+                   as_of=None) -> ToolOutput:
+        """Every claim about one event's facts, resolved by source authority and time.
+
+        Reads the event's Claim vertices and their SUPERSEDES / REPEATS / CONFIRMS
+        edges from TigerGraph. Without `as_of` it shows the resolution stored at
+        build time; with `as_of` it resolves again with only what was published
+        and in effect by then (agentic/ingest/evidence.py, the same rules).
+        """
+        from agentic.ingest.evidence import resolve
+
+        if not event_id:
+            found = self._resolve_events(trace, "evidence", sport, None, year or 2028, event)
+            if not found:
+                return ToolOutput(f"no event matches event={event!r} sport={sport!r} year={year!r}", status="empty")
+            if len(found) > 1:
+                return ToolOutput("several events match; pass one event_id: " + "; ".join(
+                    f"[{e['id']}] {e.get('title')}" for e in found[:10]), status="empty")
+            event_id = found[0]["id"]
+        attr = (attribute or "").strip().lower().replace(" ", "_")
+        call = trace.tg_query("evidence", "event_claims", {"event_id": str(event_id), "attribute": attr})
+        ev = (_rows(call.result, "event") or [{}])[0]
+        claims = _rows(call.result, "claims")
+        if not claims:
+            return ToolOutput(f"no claims recorded for [{event_id}]{' attribute ' + attr if attr else ''}: no source "
+                              f"record is linked to this event", status="empty")
+        for c in claims:
+            c["tier"] = int(c.get("tier") or 0)
+            c["event_id"] = str(event_id)  # event-level facts are resolved for the event asked about
+        date = parse_date(as_of)
+        if date.startswith("-"):  # a day without a year: the event's year
+            date = f"{str(year or 2028)}{date}"
+        resolved = resolve(claims, as_of=date)
+        n_src = len({c["source_id"] for c in claims})
+        lines = [f"Evidence for [{event_id}] {ev.get('title', '')}: {len(claims)} claims from {n_src} sources"
+                 + (f", as of {date} (later publications left out)" if date else "")
+                 + ". Authority: decision/final record > official record > media > provisional > unofficial; "
+                   "among equals the later effective time wins. Facts with disagreement first."]
+
+        def cite(c: dict) -> str:
+            pub = c.get("published_local") or ""
+            eff = _local_time(c.get("effective_utc") or "", c)
+            timing = (f"published {pub}" if pub else "final record") + (f", takes effect {eff}" if eff and pub else "")
+            return (f"[{c['source_id']}] {c.get('publisher')} ({c.get('tier_label')}; {timing}): "
+                    f"\"{c.get('quote')}\"")
+
+        shown: list[str] = []
+        statements = []
+        verdicts = {"not established": "NOT ESTABLISHED by any record",
+                    "unconfirmed": "UNCONFIRMED (only provisional or unofficial sources say)"}
+        for r in sorted(resolved, key=lambda r: (not any(o["relation"] == "rejected" for o in r["others"]),
+                                                r["attribute"], r["subject"])):
+            acc = r["accepted"]
+            if r["attribute"] == "other":
+                statements.append(f"[{acc['source_id']}] {acc.get('subject') or 'event'}: {acc['value']}")
+                shown.append(acc["source_id"])
+                continue
+            head = f"{r['attribute']}" + (f" · {r['subject']}" if r["subject"] else "")
+            verdict = verdicts.get(r["status"], "=") + (f" {acc['value']}" if r["status"] != "not established" else "")
+            lines.append(f"{head}: {verdict} — {cite(acc)}")
+            shown.append(acc["source_id"])
+            for o in r["others"]:
+                c = o["claim"]
+                tag = "confirms" if o["relation"] == "confirms" else f"rejected {c['value']!r}"
+                why = f" — {'; '.join(o['reasons'])}" if o["reasons"] else ""
+                lines.append(f"    {tag}: {cite(c)}{why}")
+                shown.append(c["source_id"])
+            for c in r.get("pending", []):
+                lines.append(f"    takes effect after {date}: {c['value']!r} {cite(c)}")
+                shown.append(c["source_id"])
+        if statements:
+            lines.append("Other statements: " + "; ".join(statements[:15]))
+        return ToolOutput("\n".join(lines), list(dict.fromkeys(shown)))
 
     # ── films and people ─────────────────────────────────────────────────────
     def t_find_films(self, trace: Trace, title=None, person=None, role="director", year_from=None,

@@ -42,12 +42,34 @@ pattern, result tables, the `Source:`/`Published:` header of source records):
 | 73 officeholder articles | one `OfficeTerm` per office block with dates and computed length; predecessor and successor as `Person` edges |
 | 39 LA 2028 source records | `SourceRecord` with publisher, publication time (local and UTC) and a signed/certified/binding flag; `ABOUT` the events it names, `MENTIONS` the athletes |
 | all 3,530 documents | `Doc` and its `Chunk`s, each chunk with text and a vector in TigerGraph's vector index |
+| each source record, and the articles of the events they are about | `Claim`s, one per stated fact (place, medal count, venue, start time, competitors, registrations, incident, timing, eligibility, nationality…). Each carries its source's authority tier, publication and effective time, and an exact quote. `SUPERSEDES`, `REPEATS` and `CONFIRMS` edges record how the claims about one fact relate |
 
 Nothing is imputed: a missing figure stays missing, so an answer can say so.
 
+**Claims and source authority**
+- [agentic/ingest/authority.py](agentic/ingest/authority.py) gives each source record a tier,
+  from a fixed vocabulary of source types:
+  - decision (signed, certified, binding, jury);
+  - official record (timing data, registrations, schedules, logs);
+  - media;
+  - provisional (drafts, boards marked provisional, open queries);
+  - unofficial (blogs, fans, aggregators, newsletters, automated emails).
+
+  A claim's own qualifier ("approx.", "projected", "could not be verified") caps its tier.
+- [agentic/ingest/claims.py](agentic/ingest/claims.py) extracts each record's claims with the
+  LLM once, at build time, with a fixed attribute vocabulary. Every claim must quote the record
+  word for word, and its number or time must appear in the quote, or it is dropped. The
+  extractions are committed ([claims_cache.jsonl](agentic/ingest/claims_cache.jsonl)), so
+  rebuilds are deterministic and need no LLM call.
+- Event articles contribute their infobox facts as final-record claims.
+- [agentic/ingest/evidence.py](agentic/ingest/evidence.py) resolves each fact: the
+  highest-tier claim wins, and among equals the one effective last. An official "not
+  recorded" makes the fact not established. The same rules run at build time (the
+  `SUPERSEDES` / `REPEATS` edges) and in the `evidence` tool, which can re-resolve `as_of` a date.
+
 ### The agent's tools
 
-Thirteen general tools over 14 installed GSQL queries; none knows a question type.
+Fourteen general tools over 15 installed GSQL queries; none knows a question type.
 
 | Tool | Use |
 |---|---|
@@ -60,7 +82,8 @@ Thirteen general tools over 14 installed GSQL queries; none knows a question typ
 | `read_document` | a document's text, or the passages relevant to a focus |
 | `text_search` | exact words across all text |
 | `semantic_search` | TigerGraph vector search |
-| `source_records` | LA 2028 source records by event, athlete, words or date, oldest first |
+| `source_records` | LA 2028 source records: all records about an event or athlete, or found by words and date, oldest first |
+| `evidence` | every claim about an event's facts, resolved per fact. It gives the accepted value and, for each other claim, why it differs: lower authority, superseded, published after the decision, repeats an earlier record, another population. With `as_of`, the resolution at a point in time |
 | `find_films` | films by title/director/actor with gross/budget ratios |
 | `person_info` | a person's infobox and films |
 | `office_terms` | offices, terms, lengths, predecessors and successors |

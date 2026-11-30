@@ -30,6 +30,7 @@ read_document(doc_id | sport, year, event; focus): a document's text, by doc_id 
 text_search(*terms, kind): hybrid search: passages ranked by how many of the words they contain, fused with vector similarity (give 2-5 distinctive words, e.g. ["Romankov", "1984"]). kind narrows to olympic_event|film|person|officeholder|source_record|other; leave it empty unless results are too many.
 semantic_search(*query, kind, k): vector similarity search over all passages.
 source_records(event_id | sport, event; athlete, terms, published_on): LA 2028 source records. With an event or athlete: EVERY record about that event or naming that athlete, oldest first; terms and published_on only mark which records match. Without one: records containing the words and/or published on the date (e.g. "28 July"). Each with publisher and whether it is signed/certified/binding.
+evidence(event_id | sport, event; attribute, as_of): every claim about an LA 2028 event's facts (places, medal counts, venue, start times, competitors, registrations, incidents, timings, eligibility, nationality) from its article and its source records, each with the source's authority, publication and effective time and exact quote, resolved per fact: the accepted value and, for every other claim, why it is rejected (lower authority, superseded, published after the decision, repeats an earlier record's value, a different population) or that it confirms. as_of (a date) resolves with only what was published and in effect by then.
 Event results (find_events, read_document) and athlete_medals list the source records linked to that event or athlete in the graph; read them with source_records before answering about that event.
 find_films(title, person, role, year_from, year_to, sort_by): film articles by title words or by director/actor (role director|actor) with release, budget, gross and gross/budget ratio; sort_by year|ratio|gross|budget.
 person_info(*name): a person's infobox and the films they directed or starred in.
@@ -43,7 +44,7 @@ METHOD
 - "Won" an event means the gold medal; use medal any/silver/bronze only when the question says medals or podiums.
 - An athlete's medals or career: individual-event medals; team-event medals (relays, team competitions) only when the question explicitly mentions team or relay events.
 - "Why", "how" and "what happened" questions: read_document the event's article with a focus; the reason is in its text.
-- LA 2028 questions about incidents, times, venues, schedules, entries, participants, nationality or disputed results: get source_records for the event or athlete (all of them, not a filtered few) as well as the event article; a date goes in published_on.
+- LA 2028 questions about incidents, times, venues, schedules, entries, participants, nationality or disputed results: call evidence for the event (with as_of when the question asks about a point in time), and read the event article; source_records gives the full text of the records.
 
 WEIGHING SOURCES
 - An official decision (jury result, signed or certified record, binding bulletin, federation notice, the event article's final result) outranks provisional displays, drafts, superseded schedules and unofficial reports (blogs, fan posts, aggregators, newsletters, headlines, tourism sites, automated emails).
@@ -51,7 +52,8 @@ WEIGHING SOURCES
 - Apply what documents state about effective times, about what they supersede and about how results are credited; answer for the time the question asks about.
 - Keep populations apart: registered entries vs starters, badges vs athletes, estimates or projections vs measurements.
 - Missing evidence is not evidence of absence; an unverified claim stays unverified.
-- In the ANSWER itself, give the dates and times that settle it: when the official decision was published or took effect, and the date of each superseded, provisional or unofficial item you reject, saying what each was.
+- The evidence tool applies these rules to each fact; base the answer on its accepted value (or on "not established") and use its reasons to explain the other sources.
+- In the ANSWER itself, give the dates and times that settle it: when the official decision was published or took effect, and the date of each superseded, provisional or unofficial item you reject, saying what each was (e.g. that a later item repeats an earlier provisional or draft record).
 
 FINAL ANSWER
 - status: answered = the corpus supports the full answer, including a "no" or "this does not prove it" that the sources justify; partial = the corpus supports only some of what is asked (give that part and name what is missing); not_in_corpus = the specific fact asked for is not recorded, even if related records exist (e.g. the names asked for are not given, no official figure exists, the event has no article). For not_in_corpus write answer "not_in_corpus" and say in the explanation what the corpus does and does not contain.
