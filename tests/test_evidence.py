@@ -85,6 +85,59 @@ def test_a_change_that_takes_effect_later_is_pending_before_then():
     assert resolve(claims, as_of="2030-07-02")[0]["accepted"]["id"] == "transfer"
 
 
+def test_an_effective_day_with_no_time_stays_a_day():
+    # "effective 1 July 2030" once became "2030", the number: in effect all year.
+    assert norm_value("2030-07-01") == "2030-07-01"
+    claims = [C("entry", "S1", DECISION, "AAA", "2030-01-01T10:00Z", "nationality", "Kim Ode"),
+              C("transfer", "S2", DECISION, "BBB", "2030-06-01T10:00Z", "nationality", "Kim Ode",
+                effective=norm_value("2030-07-01"))]
+    (r,) = resolve(claims, as_of="2030-06-15")
+    assert r["accepted"]["id"] == "entry" and [c["id"] for c in r["pending"]] == ["transfer"]
+    assert resolve(claims, as_of="2030-07-01")[0]["accepted"]["id"] == "transfer"
+
+
+def test_resolution_shown_with_results_keeps_disputed_facts_and_the_persons_own():
+    from agentic.agent.tools import Tools
+    claims = [C("board", "S1", PROVISIONAL, "3", "2030-05-01T20:00Z", subject="Ana Ruiz"),
+              C("jury", "S2", DECISION, "4", "2030-05-01T21:00Z", subject="Ana Ruiz"),
+              C("venue", "E1", DECISION, "Hall A", "", "venue", ""),
+              C("ne", "S3", OFFICIAL, "not established", "2030-05-02T10:00Z", "incident_duration", "pause"),
+              C("eve", "S4", UNOFFICIAL, "11", "2030-05-02T09:00Z", "incident_duration", "pause")]
+    resolved = resolve(claims)
+    lines, cited = Tools._resolution_lines(resolved, disputed_only=True, quotes=False)
+    text = "\n".join(lines)
+    assert "result_place · Ana Ruiz: = 4" in text and "rejected '3'" in text
+    assert "NOT ESTABLISHED" in text and "venue" not in text      # an undisputed fact is left out
+    mine, _ = Tools._resolution_lines(resolved, disputed_only=True, subject_words=("ana", "ruiz"))
+    assert all("Ana Ruiz" in x or x.startswith("    ") for x in mine) and "pause" not in "\n".join(mine)
+    assert {"S1", "S2", "S3", "S4"} <= set(cited)
+
+
+class _ClaimsTG:
+    """Answers event_claims for one event with a venue and an incident duration."""
+    context: dict = {}
+
+    def query(self, name, params):
+        from agentic.tg.client import QueryCall
+        rows = [{"v_id": c["id"], "attributes": {k: v for k, v in c.items() if k != "id"}} for c in [
+            C("v1", "E1", DECISION, "Hall A", "", "venue", ""),
+            C("d1", "S5", OFFICIAL, "not established", "2030-05-02T10:00Z", "incident_duration", "pause"),
+            C("d2", "S6", UNOFFICIAL, "14", "2030-05-02T09:00Z", "incident_duration", "pause")]]
+        return QueryCall(name, params, [{"event": [{"v_id": "E1", "attributes": {"title": "Event One"}}]},
+                                        {"claims": rows}], len(rows), 1.0, "t")
+
+
+def test_evidence_tool_shows_every_fact_for_an_unknown_attribute_and_names_the_real_ones():
+    from agentic.agent.tools import Tools
+    from agentic.agent.trace import Trace
+    tools = Tools(_ClaimsTG())
+    out = tools.t_evidence(Trace(tools.tg, "q", "r"), event_id="E1", attribute="equipment stoppage")
+    assert "is not one of" in out.text and "NOT ESTABLISHED" in out.text and out.status == "ok"
+    missing = tools.t_evidence(Trace(tools.tg, "q", "r"), event_id="E1", attribute="nations")
+    assert missing.status == "empty" and "its claims are about: incident_duration, venue" in missing.text
+    assert "no source record is linked" not in missing.text
+
+
 def test_the_same_instant_in_two_time_zones_agrees():
     assert norm_value("2030-07-15T18:30-07:00") == norm_value("2030-07-16T01:30Z") == "2030-07-16T01:30Z"
     claims = [C("venue", "S1", OFFICIAL, "2030-07-15T18:30-07:00", "2030-07-15T16:00Z", "scheduled_start", ""),
