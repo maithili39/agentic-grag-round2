@@ -19,11 +19,14 @@ Results: see [Results](#results). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTU
 ## Architecture
 
 ```
-corpus.jsonl ──► build_graph.py ──► typed property graph ──┐
-                 (deterministic,     12 vertex types,       │
-                  no LLM)            17 edge types          ├─► TigerGraph
-             └──► vectors.py ──────► 22,720 chunks with ────┘   (14 installed GSQL
-                  (local ONNX)       384-d embeddings            queries + vector index)
+corpus.jsonl ──► build_graph.py ────────► typed property graph ──┐
+                 (rules over each          14 vertex types,       │
+                  document's structure)    22 edge types          │
+             ├──► claims.py, evidence.py ► 218 claims, resolved:  ├─► TigerGraph
+             │    (source facts, cached    SUPERSEDES / REPEATS / │   (15 installed GSQL
+             │     LLM extraction)         CONFIRMS edges         │    queries + vector index)
+             └──► vectors.py ───────────► 22,690 chunks with ────┘
+                  (local ONNX)             384-d embeddings
 
 question ─► plan ─► tool calls ─► installed queries on TigerGraph ─► rows
               ▲                                                       │
@@ -179,12 +182,38 @@ None of `eval/` is read by the agent.
 
 `run.sh` writes the answers, `logs/tigergraph_query_log_<set>.jsonl` (every
 TigerGraph call with the run id, question id, step number and timestamp its trace
-step records), `logs/run_<set>.json` (settings and git commit) and `metrics.json`,
-all next to the answers file. It resumes if interrupted.
+step records), `logs/run_<set>.json` (settings, git commit, whether any code was
+uncommitted, the questions file's hash) and `metrics.json`, all next to the
+answers file. It resumes if interrupted.
+
+### Release and reproduction
+
+```bash
+./run.sh questions_public.jsonl submission/answers_public.jsonl --release   # refuses uncommitted code
+./run.sh questions_hidden.jsonl submission/answers_hidden.jsonl --release
+.venv/bin/python -m agentic.eval.judge questions_public.jsonl submission/answers_public.jsonl
+.venv/bin/python -m agentic.eval.validate submission/ --tag <tag>   # every rule of the brief
+.venv/bin/python -m agentic.eval.results submission/                # README results from metrics.json
+.venv/bin/python -m agentic.eval.reproduce submission/answers_hidden.jsonl --random 5
+```
+
+- **`--release`** refuses to run with uncommitted code or on part of a set, so the
+  commit a run records is the code that produced its answers.
+- **validate** checks a submission against the brief: one answer per question, every
+  field filled, trace steps complete, tokens that add up, step times against latency,
+  every TigerGraph step in the query log (and no stray log lines), citations that are
+  corpus documents, committed code, the same commit and settings for both sets,
+  `metrics.json` recomputed from the answers, graph counts, and with `--tag` that the
+  tag holds the recorded code. No TigerGraph or LLM call.
+- **reproduce** answers submitted questions again and compares status, answer text,
+  citations and the sequence of TigerGraph calls with their parameters, the check the
+  judges make live.
 
 ## Results
 
-To be filled from the submitted runs.
+<!-- results:start -->
+Filled from `submission/metrics.json` by `python -m agentic.eval.results submission/` after the release runs.
+<!-- results:end -->
 
 ## Tests
 
@@ -196,10 +225,14 @@ To be filled from the submitted runs.
 ## Repository
 
 ```
-agentic/ingest/   corpus -> graph (parse.py, build_graph.py) and chunks/vectors (vectors.py)
-agentic/tg/       schema.gsql, queries.gsql, client.py (query log), load.py
+agentic/ingest/   corpus -> graph (parse.py, build_graph.py), chunks/vectors (vectors.py),
+                  claims layer (authority.py, claims.py + claims_cache.jsonl, evidence.py)
+agentic/tg/       schema.gsql, schema_claims.gsql, queries.gsql, client.py (query log), load.py, wait.py
 agentic/agent/    tools.py, prompt.py, agent.py (loop + answer check), trace.py
-agentic/eval/     metrics.py, judge.py
+agentic/eval/     metrics.py (metrics.json), judge.py + grade.py (fact-by-fact grader), calibrate.py,
+                  report.py, validate.py (submission vs the brief), reproduce.py, results.py
 agentic/run.py    the batch runner behind run.sh
 ask.py            one question with a live trace
+eval/             dev set and its generator, public-answer metadata, grader calibration, baselines
+docs/             ARCHITECTURE.md (design), DEMO.md (the judging-call runbook)
 ```

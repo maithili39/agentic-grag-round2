@@ -33,3 +33,13 @@ jobs:
 
       - name: Tests (no network, no TigerGraph)
         run: uv run --frozen pytest
+
+      - name: Submission against the brief (when one is committed)
+        # The organisers' corpus and question files are not in the repository, so
+        # question coverage and citations are checked locally; the rest here.
+        run: |
+          if ls submission/answers_*.jsonl >/dev/null 2>&1; then
+            uv run --frozen python -m agentic.eval.validate submission/ --no-dataset
+          else
+            echo "no submission answers committed yet"
+          fi
