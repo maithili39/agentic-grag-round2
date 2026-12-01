@@ -22,7 +22,7 @@ from pathlib import Path
 
 from agentic.agent.agent import Agent
 from agentic.agent.tools import Tools
-from agentic.config import ROOT, LLMSettings
+from agentic.config import ROOT, AgentBudget, LLMSettings
 from agentic.eval.metrics import write_metrics
 from agentic.llm import LLM
 from agentic.tg.client import TG
@@ -81,11 +81,12 @@ def main() -> None:
     tools = Tools(tg)
     agent = Agent(tg, llm, tools, run_id)
     s: LLMSettings = llm.settings
+    budget = AgentBudget.from_env()
 
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {"runs": []}
     run = {"run_id": run_id, "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
            "questions_file": args.questions.name, "questions": len(todo),
-           "git_commit": git_commit(), "model": s.model, "temperature": s.temperature, "seed": s.seed,
+           "git_commit": git_commit(), "provider": s.provider, "model": s.model, "temperature": s.temperature, "seed": s.seed,
            "reasoning_effort": s.reasoning_effort, "max_output_tokens": s.max_output_tokens,
            "tigergraph": {"host": tg.settings.host, "graph": tg.settings.graph}}
     print(f"{run_id}: {len(todo)} question(s) to answer, {len(done)} already done", flush=True)
@@ -110,6 +111,8 @@ def main() -> None:
                   f"| {str(record['answer'])[:90]}", flush=True)
 
     run["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+    run["dropped_params"] = sorted(llm.dropped)  # parameters the provider refused, so not sent
+    run["evidence_chars"] = budget.evidence_chars
     run["wall_clock_s"] = round(time.perf_counter() - wall, 1)
     manifest["runs"].append(run)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
