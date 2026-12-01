@@ -24,6 +24,7 @@ from typing import Any
 from agentic.agent.prompt import FORCE_FINAL, RESULTS_TAIL, system_prompt
 from agentic.agent.tools import TOOL_NAMES, Tools
 from agentic.agent.trace import Trace
+from agentic.config import AgentBudget
 from agentic.llm import LLM, TOO_LARGE
 from agentic.tg.client import TG, now_iso
 
@@ -31,11 +32,13 @@ MAX_LLM_CALLS = 5          # model calls that produced a function call
 MAX_REJECTED = 4           # extra attempts for generations the provider rejected
 REJECTED = "no usable call or answer in the reply (or rejected by the provider); retried with the next seed"
 MAX_CALLS_PER_ROUND = 5
-MAX_RESULT_CHARS = 7000
-# Evidence carried into one call. The provider's free tier refuses a request
-# whose input plus output cap exceeds 8,000 tokens; the system prompt is about
-# 2,400 tokens and the output cap 2,000, which leaves roughly this much text.
-EVIDENCE_CHARS = 12_000
+# Tool output carried into one call (config.AgentBudget): on Groq's free tier a
+# request's input plus output cap must stay under 8,000 tokens; the system prompt
+# is about 2,400 tokens and the output cap 2,000, which leaves about 12,000
+# characters. A provider without that cap is given more through the settings.
+_BUDGET = AgentBudget.from_env()
+MAX_RESULT_CHARS = _BUDGET.result_chars
+EVIDENCE_CHARS = _BUDGET.evidence_chars
 STATUSES = ("answered", "partial", "not_in_corpus")
 
 QUERY_GRAPH = {"type": "function", "function": {
