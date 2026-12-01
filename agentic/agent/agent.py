@@ -97,9 +97,21 @@ def parse_final(text: str) -> dict | None:
         obj = obj.get("final", obj) if isinstance(obj, dict) else {}
         return obj if isinstance(obj, dict) and "status" in obj else None
     status = re.sub(r"[^a-z_]", "", fields["status"].lower().replace(" ", "_").split("|")[0])
-    cites = re.findall(r"(?:SYN-LA28-S?\d+|Q\d+)", fields.get("citations", ""))
+    # every id-like token: the model sometimes shortens an id ("S005"), which the
+    # answer check expands against the ids the tools returned
+    cites = re.findall(r"[A-Za-z][A-Za-z0-9-]*\d", fields.get("citations", ""))
     return {"status": status, "answer": fields["answer"], "explanation": fields.get("explanation", ""),
             "sources": fields.get("sources", ""), "citations": cites}
+
+
+def resolve_citation(cited: str, seen: set[str]) -> str | None:
+    """The returned doc id a citation names: itself, or the one id that ends with it
+    when the model shortened it ("S005" for SYN-LA28-S005); None if none or several."""
+    if cited in seen:
+        return cited
+    tail = "-" + cited.upper()
+    matches = [s for s in seen if s.upper().endswith(tail)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def with_sources(answer, sources: str):
@@ -287,8 +299,12 @@ class Agent:
             status = "answered"
         seen = set(evidence)
         cited = [str(c).strip("[] ") for c in (final.get("citations") or []) if c]
-        kept = list(dict.fromkeys(c for c in cited if c in seen))
-        dropped = [c for c in cited if c not in seen]
+        resolved = {c: resolve_citation(c, seen) for c in cited}
+        kept = list(dict.fromkeys(r for r in resolved.values() if r))
+        expanded = {c: r for c, r in resolved.items() if r and r != c}
+        dropped = [c for c, r in resolved.items() if not r]
+        if expanded:
+            notes.append(f"shortened citations expanded to the returned ids: {expanded}")
         if dropped:
             notes.append(f"dropped citations no tool returned: {dropped}")
         if status != "not_in_corpus" and not seen:
@@ -304,12 +320,17 @@ class Agent:
             answer = ""
         else:
             answer = with_sources(answer, final.get("sources", ""))
+        explanation = str(final.get("explanation") or "").strip()
+        if not explanation:  # the format requires one; say plainly what the answer rests on
+            explanation = (f"The answer rests on the cited records: {', '.join(kept)}." if kept and
+                           status != "not_in_corpus" else "No tool result establishes what was asked.")
+            notes.append("the model gave no explanation; a plain one was written from the citations")
         trace.local("answer_check", started, ts, citations_kept=len(kept), notes=notes)
         return {
             "qid": qid,
             "status": status,
             "answer": answer,
-            "explanation": str(final.get("explanation") or "").strip(),
+            "explanation": explanation,
             "citations": kept,
             "input_tokens": trace.input_tokens,
             "output_tokens": trace.output_tokens,
