@@ -21,6 +21,7 @@ import re
 import time
 from typing import Any
 
+from agentic.agent import verify
 from agentic.agent.prompt import FORCE_FINAL, RESULTS_TAIL, system_prompt
 from agentic.agent.tools import TOOL_NAMES, Tools
 from agentic.agent.trace import Trace
@@ -176,6 +177,8 @@ class Agent:
                 blocks.append(f"{c['tool']}({shown}) -> {out.status}\n{text}")
             rounds.append("\n\n".join(blocks) or "no valid calls")
 
+        if verify.needs_check(final, rounds):
+            final = self._status_check(question, final, rounds, trace)
         record = self._finalise(qid, final, evidence, trace)
         record["latency_ms"] = round((time.perf_counter() - started) * 1000)
         # Every document a tool showed the model, in first-seen order: what
@@ -215,6 +218,26 @@ class Agent:
         else:
             parts.append("Plan the calls needed and call query_graph.")
         return "\n\n".join(parts)
+
+    def _status_check(self, question: str, final: dict, rounds: list[str], trace: Trace) -> dict:
+        """One small model call on whether the answer gives what was asked, run only when
+        the evidence marked a fact not established or unconfirmed (agent/verify.py)."""
+        facts = verify.open_facts(rounds)
+        prompt = verify.PROMPT.format(question=question, status=final.get("status"),
+                                      answer=str(final.get("answer") or "")[:2500],
+                                      facts="\n".join(facts) or "(none marked by the tools)")
+        ts = now_iso()
+        try:
+            c = self.llm.complete([{"role": "user", "content": prompt}], json_mode=True, max_tokens=600,
+                                  reasoning_effort="low")
+        except Exception as exc:  # the check is a safeguard; the answer stands without it
+            trace.local("status_check", time.perf_counter(), ts, note=f"skipped: {type(exc).__name__}")
+            return final
+        verdict = str(c.json().get("verdict", "")).lower()
+        checked, note = verify.apply_verdict(final, verdict) if verdict in verify.VERDICTS else (final, "")
+        trace.llm("status_check", c, ts, verdict=verdict or "unreadable", open_facts=len(facts),
+                  **({"note": note} if note else {}))
+        return checked
 
     def _finalise(self, qid: str, final: dict | None, evidence: list[str], trace: Trace) -> dict:
         """Deterministic, question-agnostic checks on the model's final answer."""
