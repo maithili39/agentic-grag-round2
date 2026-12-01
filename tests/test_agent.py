@@ -47,6 +47,22 @@ def test_answer_check_drops_unseen_citations_and_normalises_status():
     assert trace.steps[-1]["tool"] == "answer_check"
 
 
+def test_answer_check_expands_shortened_citations_and_fills_a_missing_explanation():
+    from agentic.agent.agent import parse_final
+    out = parse_final("STATUS: answered\nANSWER: Carson Velodrome.\nCITATIONS: [S005], S030, S9, Q12")
+    assert out["citations"] == ["S005", "S030", "S9", "Q12"] and out["explanation"] == ""
+    agent, trace = _agent_with_trace()
+    # S005 and S030 each end exactly one returned id; S9 none; Q12 none (Q123 is a different id)
+    record = agent._finalise("q1", out, ["SYN-LA28-S005", "SYN-LA28-S030", "SYN-LA28-S090", "Q123"], trace)
+    assert record["citations"] == ["SYN-LA28-S005", "SYN-LA28-S030"]
+    assert record["explanation"] == "The answer rests on the cited records: SYN-LA28-S005, SYN-LA28-S030."
+    notes = " ".join(trace.steps[-1]["notes"])
+    assert "expanded" in notes and "'S9'" in notes and "no explanation" in notes
+    # a tail shared by two returned ids is ambiguous, so it is dropped
+    record = agent._finalise("q1", {**out, "citations": ["S005"]}, ["SYN-LA28-S005", "X-S005"], trace)
+    assert record["citations"] == []
+
+
 def test_answer_check_refuses_an_answer_with_no_evidence():
     agent, trace = _agent_with_trace()
     out = agent._finalise("q1", {"status": "answered", "answer": "Usain Bolt", "citations": []}, [], trace)
