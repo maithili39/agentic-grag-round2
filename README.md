@@ -98,9 +98,10 @@ does not compute them.
 
 1. **Plan** — one LLM call reads the question and requests every tool call it needs (up to five, run together).
 2. **Act** — each call runs installed queries on TigerGraph; each query is a trace step and a query-log line.
-3. **Evaluate** — the model reads the results and either asks for more (retry with other words, read an article, fetch the sources behind a result) or answers.
-4. **Stop** — when the evidence answers the question; at most five LLM calls (plus up to four retries of a rejected generation, tokens counted), the last must answer; an answer before any query is refused.
-5. **Check** — a deterministic step keeps only citations a tool returned and refuses "answered" with no evidence.
+3. **Evaluate** — the model reads the results and either asks for more (retry with other words, read an article, fetch the sources behind a result) or answers. An LA 2028 event's results carry its *Resolved evidence*: for each disputed fact, the accepted value and why every other source differs. A call repeated within the question is answered from its earlier result (`repeat_call` step), not queried again.
+4. **Stop** — when the evidence answers the question; at most five LLM calls (plus up to four retries of a rejected generation, tokens counted), the last must answer; an answer before any query is refused. The answer names each disagreeing source and why it differs (`SOURCES`, appended to the answer).
+5. **Status check** — a partial answer, or an answered one beside a fact the evidence left NOT ESTABLISHED or UNCONFIRMED, gets one small model call on what the draft gives: the value asked for, a definite yes/no, part of it, or nothing established; code sets `not_in_corpus` or `partial` from that (`status_check` step).
+6. **Answer check** — a deterministic step keeps only citations a tool returned and refuses "answered" with no evidence.
 
 The prompt carries general rules of evidence from the brief (official decisions
 outrank provisional and unofficial reports; later publication of old data does not
@@ -135,9 +136,12 @@ embeds 22,720 chunks on CPU; later builds reuse the embedding cache in `data/`.
 
 | Variable | Meaning |
 |---|---|
-| `GROQ_API_KEY` | LLM key (`GROQ_API_KEYS`: optional extra keys, rotated on rate limits) |
-| `LLM_MODEL`, `LLM_TEMPERATURE`, `LLM_SEED`, `LLM_REASONING_EFFORT`, `LLM_MAX_OUTPUT_TOKENS` | one setting for every call |
+| `LLM_PROVIDER` | `groq` (default) or `gemini` (Google's OpenAI-compatible endpoint); one provider and model for both runs |
+| `GROQ_API_KEY` / `GEMINI_API_KEY` | the provider's key (`..._KEYS`: optional extra keys, rotated on rate limits) |
+| `LLM_MODEL`, `LLM_TEMPERATURE`, `LLM_SEED`, `LLM_REASONING_EFFORT`, `LLM_MAX_OUTPUT_TOKENS` | one setting for every call; a parameter the provider refuses is dropped and recorded in the run manifest |
 | `LLM_PRICE_INPUT_PER_M`, `LLM_PRICE_OUTPUT_PER_M` | list price used for `cost_usd` |
+| `AGENT_EVIDENCE_CHARS`, `AGENT_RESULT_CHARS` | tool output carried into one model call (12000 / 7000 fit Groq's free-tier request cap) |
+| `GRADER_PROVIDER`, `GRADER_MODEL`, ... | the grader's settings, each falling back to `LLM_`: it stays on the model it was calibrated with |
 | `TG_HOST`, `TG_PORT`, `TG_USERNAME`, `TG_PASSWORD`, `TG_GRAPH` | local TigerGraph |
 | `TG_SECRET` | TigerGraph Cloud: set with `TG_HOST` = workspace URL |
 
@@ -167,6 +171,10 @@ embeds 22,720 chunks on CPU; later builds reuse the embedding cache in `data/`.
 - **Calibration**: the grader is checked against hand labels of every public answer
   ([eval/calibration_public.jsonl](eval/calibration_public.jsonl)):
   `python -m agentic.eval.calibrate <judge_public.jsonl>`.
+- **Blind set** ([eval/blind_questions.jsonl](eval/blind_questions.jsonl), built by
+  [eval/make_blind.py](eval/make_blind.py)): 29 questions generated from what the corpus does
+  *not* contain (13 not-in-corpus, 6 partial) with controls built the same way (10 answered),
+  each absence checked against the document's whole text. Sealed: read per style only.
 - **Dev set** ([eval/dev_questions.jsonl](eval/dev_questions.jsonl), built by
   [eval/make_dev.py](eval/make_dev.py)): 69 new questions across all ten styles.
   - Hand-written: source conflicts, "why", partial and not-in-corpus questions, from the documents.

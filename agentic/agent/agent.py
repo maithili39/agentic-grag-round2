@@ -113,6 +113,12 @@ def with_sources(answer, sources: str):
     return answer.rstrip() + "\nOther sources: " + "; ".join(lines)
 
 
+def call_key(call: dict) -> str:
+    """A tool call's identity: its tool and arguments, empty values and key order aside."""
+    args = {k: v for k, v in (call.get("args") or {}).items() if v not in (None, "", [], {})}
+    return f"{call.get('tool')}:{json.dumps(args, sort_keys=True, default=str)}"
+
+
 def _arguments(call: dict) -> dict:
     try:
         value = json.loads(call.get("arguments") or "{}")
@@ -138,6 +144,7 @@ class Agent:
         trace.observer = observer
         evidence: list[str] = []
         rounds: list[str] = []
+        seen: dict[str, int] = {}  # call_key -> the round that ran it
         final: dict | None = None
         notice = ""
         attempt = 0  # seed offset; advances only after a rejected generation
@@ -183,6 +190,17 @@ class Agent:
             notice = ""
             blocks = []
             for c in calls:
+                # A call made earlier in this question returns what it returned then:
+                # point at that result instead of querying again and repeating it
+                # (one question re-ran the same empty searches three rounds running).
+                key = call_key(c)
+                if key in seen:
+                    started_at, ts_r = time.perf_counter(), now_iso()
+                    trace.local("repeat_call", started_at, ts_r, tool_called=c["tool"], same_as_round=seen[key])
+                    blocks.append(f"{c['tool']}({', '.join(f'{k}={v}' for k, v in c['args'].items())}) -> "
+                                  f"the same call as in round {seen[key]}; its result is above")
+                    continue
+                seen[key] = len(rounds) + 1
                 out = self.tools.run(c["tool"], c["args"], trace)
                 evidence += out.doc_ids
                 text = out.text if len(out.text) <= MAX_RESULT_CHARS else (

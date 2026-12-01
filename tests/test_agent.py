@@ -140,3 +140,43 @@ def test_call_parser_tolerates_common_shapes():
         [{"tool": "find_events", "args": {"year": 2024}}]
     assert parse_calls({"name": "games_step", "arguments": '{"year": 2024}'}) == \
         [{"tool": "games_step", "args": {"year": 2024}}]
+
+
+def test_a_repeated_call_is_answered_from_its_earlier_result_not_run_again():
+    import json as _json
+
+    from agentic.agent.agent import call_key
+    from agentic.agent.tools import ToolOutput
+    from agentic.llm import Completion
+
+    assert call_key({"tool": "find_events", "args": {"year": 2024, "event": None, "sport": "Judo"}}) == \
+        call_key({"tool": "find_events", "args": {"sport": "Judo", "year": 2024}})
+    call = {"tool": "find_events", "args": {"sport": "Judo", "year": 2024}}
+    replies = [
+        Completion("", 10, 1, 1.0, 0, "tool_calls", [{"id": "1", "name": "query_graph",
+                                                      "arguments": _json.dumps({"calls": [call]})}]),
+        Completion("", 10, 1, 1.0, 0, "tool_calls", [{"id": "2", "name": "query_graph",
+                                                      "arguments": _json.dumps({"calls": [call]})}]),
+        Completion("STATUS: answered\nANSWER: Japan\nEXPLANATION: e\nCITATIONS: Q1", 10, 1, 1.0, 0, "stop"),
+    ]
+
+    class LLM:
+        def complete(self, messages, **_):
+            return replies.pop(0)
+
+    class FakeTools:
+        sports = {"judo": "Judo"}
+        runs = 0
+
+        def vocabulary_text(self):
+            return ""
+
+        def run(self, name, args, trace):
+            FakeTools.runs += 1
+            return ToolOutput("[Q1] Judo 2024", ["Q1"])
+
+    agent = Agent(_FakeTG(), LLM(), FakeTools(), "run")
+    record = agent.answer("q1", "Which nation won the most judo golds in 2024?")
+    assert FakeTools.runs == 1 and record["answer"] == "Japan"
+    repeat = [s for s in record["trace"] if s["tool"] == "repeat_call"]
+    assert len(repeat) == 1 and repeat[0]["same_as_round"] == 1 and not repeat[0]["tigergraph"]
