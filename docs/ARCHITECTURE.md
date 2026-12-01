@@ -47,7 +47,12 @@ Details that matter for answers:
 - **EventSeries** links the same event across Games (`Judo, Summer, men +100 kg`),
   keyed by the folded event-name words with units unified ("50-metre" = "50
   metres", "10 m" = "10 metre"). "The same event at more than one Games" and
-  "nations at each edition" become two-hop queries.
+  "nations at each edition" become two-hop queries. Older titles omit a gender
+  that later ones carry ("Light flyweight" 1988-2004, "Men's light flyweight"
+  2012-2016): the gender comes from the articles themselves (infobox `event`
+  field, opening sentence), and a group of articles sharing an ungendered title
+  takes it only when all that state one agree ("Finn" was open in some Games
+  and men's in others, so it stays as it is). 14 series merge; none splits.
 - **Second medals.** Paris 2024 articles write `bronzeNOC2`, LA 2028 ones
   `bronze2NOC`; both are read. Medal edges carry a `DISCRIMINATOR` so a nation
   holding gold and bronze in one event keeps both edges.
@@ -169,6 +174,15 @@ model reads results, it does not compute them.
 - **Linked evidence travels with results.** A single event or athlete result shows
   the source records linked to it in the graph, in full (oldest first, citable),
   so a record about an event is never invisible to a question about that event.
+  For an LA 2028 event, `find_events` (one event), `read_document` and
+  `source_records` also carry its *Resolved evidence*: each fact its sources
+  dispute or no record establishes, with the accepted value and why every other
+  claim differs (for an athlete, the facts about that athlete). The agent asked for
+  `evidence` by name in 7 of 35 source questions; now the resolution is in front of
+  it whenever it looks at the event.
+- **Arguments as meant.** A call whose arguments the model nested inside one of them
+  (`event={"event": ..., "sport": ..., "year": ...}`) is unpacked rather than
+  matched literally, which found nothing and read as "not in the corpus".
 - **Empty lookups say what does exist**: an empty `find_events` lists the events in
   that sport and Games, and an `event_history` with no exact name lists the closest
   names without their data, so a near miss cannot be mistaken for the event asked
@@ -190,7 +204,17 @@ model reads results, it does not compute them.
    five model calls bounds cost (plus up to four retries of a generation the
    provider rejected, whose tokens are counted); on the last turn no function is
    offered, so it must answer. An answer written before any query is refused.
-5. **Check.** A deterministic, question-agnostic step keeps only citations some
+   A call identical to an earlier one in the same question is answered from that
+   result (a `repeat_call` step) rather than queried again. The final answer
+   names each source that disagrees and why (`SOURCES`, appended to the answer).
+5. **Status check.** The model writes the right content under the wrong status
+   ("no official duration was recorded", marked answered). A partial answer, or an
+   answered one beside a fact the evidence left NOT ESTABLISHED or UNCONFIRMED,
+   gets one small model call that judges only what the draft says: it gives the
+   value asked for, a definite yes/no about what a source shows, part of what was
+   asked, or nothing established. Code sets `not_in_corpus` (keeping the draft in
+   the explanation as what the corpus contains) or `partial`. A `status_check` step.
+6. **Answer check.** A deterministic, question-agnostic step keeps only citations some
    tool returned, and turns an "answered" with no evidence at all into
    `not_in_corpus`. It is recorded as the `answer_check` trace step.
 
@@ -222,7 +246,12 @@ names no event, athlete or answer.
 
 ## 7. Settings
 
-One model for every call: Groq `openai/gpt-oss-120b`, temperature 0, fixed seed,
-medium reasoning effort. Tool requests are function calls (`query_graph`); the
-final answer is labelled plain text. The same code and settings produce both
-answer files.
+One provider and model for every call of both answer files (`LLM_PROVIDER`):
+Groq `openai/gpt-oss-120b` through its own client, or a Gemini model through
+Google's OpenAI-compatible endpoint; temperature 0, fixed seed, medium reasoning
+effort. A parameter the provider refuses is dropped and recorded in the run
+manifest. Tool requests are function calls (`query_graph`); the final answer is
+labelled plain text. Tool output per call is a setting (`AGENT_EVIDENCE_CHARS`):
+12,000 characters fit Groq's free-tier request cap. The grader has its own
+settings (`GRADER_*`, falling back to `LLM_*`) so it stays on the model it was
+calibrated with when the agent's model changes.
