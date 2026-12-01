@@ -270,6 +270,21 @@ class Tools:
             return y, y
         return (_int(year_from) or 0), (_int(year_to) or 9999)
 
+    @staticmethod
+    def _span(y0: int, y1: int) -> str:
+        """A year filter as words ('' when there is none)."""
+        if (y0, y1) == (0, 9999):
+            return ""
+        return f"{y0}" if y0 == y1 else f"up to {y1}" if not y0 else f"from {y0}" if y1 == 9999 else f"{y0}-{y1}"
+
+    def _unfiltered(self, trace: Trace, tool: str, query: str, params: dict) -> dict | None:
+        """The same query without its year filter, so a result can say what the filter left
+        out: a model that adds years a question never set ("across the corpus" searched
+        from 2000) otherwise reads a shortened history as the whole one."""
+        if (params["year_from"], params["year_to"]) == (0, 9999):
+            return None
+        return trace.tg_query(tool, query, {**params, "year_from": 0, "year_to": 9999}).result
+
     def _event_words(self, event: str | None, sport: str = "") -> list[str]:
         drop = set(FILLER) | set(words(sport))
         return query_words(event, frozenset(drop))
@@ -503,10 +518,19 @@ class Tools:
         chosen = [s for s in series if extra[s["id"]] == best][:3]
         others = [s for s in series if extra[s["id"]] != best]
         lines, cited = [], []
+        span = self._span(y0, y1)
+        whole = _rows(self._unfiltered(trace, "event_history", "event_history", params), "editions") if span else []
         for s in chosen:
             rows = sorted(by_series.get(s["id"], []), key=lambda e: e.get("year", 0))
             lines.append(f"{s.get('sport')} – {s.get('name')} ({s.get('season')}): "
-                         f"{len(rows)} edition(s) in the corpus")
+                         f"{len(rows)} edition(s) in the corpus" + (f" in the years asked for ({span})" if span else ""))
+            outside = sorted((e for e in whole if e.get("series_id") == s["id"] and not y0 <= (e.get("year") or 0) <= y1),
+                             key=lambda e: e.get("year", 0))
+            if outside:
+                lines.append(f"  NOT in this list, outside the years asked for: {len(outside)} more edition(s) ("
+                             + ", ".join(f"{e.get('year')}" + (f": {e.get('nations')} nations"
+                                                               if _present(e.get("nations")) else "") for e in outside)
+                             + "); the whole history needs no year_from/year_to")
             for e in rows:
                 lines.append(f"  {e.get('year')}: " + _event_line(e).split("] ", 1)[1].split(" | ", 1)[-1]
                              + f" [{e['id']}]")
@@ -517,7 +541,8 @@ class Tools:
                 at_max = [str(e["year"]) for e in stated if e.get("nations") == mx]
                 at_min = [str(e["year"]) for e in stated if e.get("nations") == mn]
                 lines.append(f"  most nations: {mx} in {', '.join(at_max)}; fewest nations: {mn} in {', '.join(at_min)}"
-                             f" (over the {len(stated)} edition(s) that state a nations figure)")
+                             f" (over the {len(stated)} edition(s) that state a nations figure"
+                             + (", in the years asked for only" if span else "") + ")")
             missing = [str(e["year"]) for e in rows if not _present(e.get("nations"))]
             if missing:
                 lines.append(f"  no nations figure stated for: {', '.join(missing)}")
@@ -543,8 +568,17 @@ class Tools:
         lines = []
         if matched > len(athletes):
             lines.append(f"{matched} athletes match; showing {len(athletes)}. Use the full name.")
+        span = self._span(y0, y1)
+        whole = (_val(self._unfiltered(trace, "athlete_medals", "athlete_medals", params), "medals", []) or []
+                 ) if span else []
         cited = []
         for a in sorted(athletes, key=lambda r: r.get("name", "")):
+            outside = sorted({m["event_year"] for m in whole
+                              if m["athlete_id"] == a["id"] and not y0 <= m["event_year"] <= y1})
+            if outside:
+                n = sum(1 for m in whole if m["athlete_id"] == a["id"] and not y0 <= m["event_year"] <= y1)
+                lines.append(f"{a.get('name')}: NOT in this list, outside the years asked for ({span}): {n} more "
+                             f"medal(s), in {', '.join(map(str, outside))}; the whole record needs no year_from/year_to")
             mine = sorted((m for m in medals if m["athlete_id"] == a["id"]),
                           key=lambda m: (m["event_year"], m["title"]))
             places = sorted((p for p in placings if p["athlete_id"] == a["id"]),

@@ -95,6 +95,31 @@ def test_athlete_medals_states_the_team_rule_instead_of_inviting_a_second_call()
     assert "Women's team" in team.text and team.doc_ids == ["E1", "E2"]
 
 
+class _YearsTG(_FakeTG):
+    """athlete_medals with medals in 1996 and 2016, filtered by the query's years as the real one is."""
+
+    def query(self, name, params):
+        from agentic.tg.client import QueryCall
+        medal = {"athlete_id": "a1", "title": "T", "sport": "Rowing", "noc": "AAA", "team_size": 1,
+                 "team_event": False, "colour": "gold", "event_name": "Single sculls"}
+        medals = [{**medal, "event_id": f"E{y}", "event_year": y} for y in (1996, 2016)
+                  if params["year_from"] <= y <= params["year_to"]]
+        result = [{"athletes": [{"v_id": "a1", "attributes": {"name": "Ann Example"}}]}, {"medals": medals},
+                  {"placings": []}, {"athletes_matched": 1}, {"source_records": []}]
+        return QueryCall(name, params, result, len(medals), 1.0, "t")
+
+
+def test_a_year_filter_says_what_it_left_out():
+    tools = Tools(_YearsTG())
+    trace = Trace(tools.tg, "q1", "run")
+    out = tools.t_athlete_medals(trace, name="Ann Example", year_from=2000, year_to=2028)
+    assert "2016" in out.text and out.doc_ids == ["E2016"]
+    assert "NOT in this list, outside the years asked for (2000-2028): 1 more medal(s), in 1996" in out.text
+    assert [s["params"]["year_from"] for s in trace.steps if s["tigergraph"]] == [2000, 0]  # both calls logged
+    whole = tools.t_athlete_medals(Trace(tools.tg, "q1", "run"), name="Ann Example")
+    assert "NOT in this list" not in whole.text and whole.doc_ids == ["E1996", "E2016"]
+
+
 def test_unknown_sport_is_an_error_listing_real_sports():
     tools = Tools.__new__(Tools)
     tools.sports = {"athletics": "Athletics", "judo": "Judo"}

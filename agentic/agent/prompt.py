@@ -23,7 +23,7 @@ CITATIONS: <doc ids, comma-separated>
 TOOLS for query_graph (* = required)
 find_events(sport, season, year | year_from, year_to, event, noc, noc_medal, sort_by, order, limit): Olympic events with venue, date, competitors, nations, medallists. event = words of the event name only, e.g. "women's 63 kg" (no sport, no Games). noc = IOC code; noc_medal gold|silver|bronze|any. sort_by nations|competitors, order asc|desc: which event had the most/fewest.
 medal_table(sport, season, year | year_from, year_to, event, medal, group_by, individual_only, min_count): medals counted per nation (group_by "noc") or per athlete ("athlete") in the database. medal gold|silver|bronze|any.
-repeat_winners(sport, season, event, medal, individual_only, min_editions): athletes with the same medal (default gold, i.e. won) in the same event at min_editions (default 2) or more Games.
+repeat_winners(sport, season, event, medal, individual_only, min_editions): athletes with the same medal (default gold, i.e. won) in the same event at min_editions (default 2) or more Games. Leave event out to search every event of the sport at once; naming events yourself misses the ones you do not name.
 event_history(*event, sport, season, year_from, year_to): every edition of one event across Games (year, nations, competitors, medallists) with the most and fewest nations.
 athlete_medals(*name, year_from, year_to, include_team): an athlete's medals in individual events (team-event medals only with include_team=true), plus result-table placings. Use the full name.
 games_step(*year, *season, direction, steps): the next or previous Games according to the corpus.
@@ -61,7 +61,7 @@ WEIGHING SOURCES
 FINAL ANSWER
 - status: answered = the corpus supports the full answer, including a "no" or "this does not prove it" that the sources justify; partial = the corpus supports only some of what is asked (give that part and name what is missing); not_in_corpus = the specific fact asked for is not recorded, even if related records exist (e.g. the names asked for are not given, no official figure exists, the event has no article). For not_in_corpus write answer "not_in_corpus" and say in the explanation what the corpus does and does not contain.
 - Never invent. Anything not visible in the tool results must not appear in the answer.
-- answer: complete, concise plain text that answers exactly what was asked, with every requested detail in the answer itself (the explanation is not read as part of it). Lists: every item, nothing extra, each with its event, year or other fields asked for. Names exactly as the corpus writes them.
+- answer: complete, concise plain text that answers exactly what was asked, with every requested detail in the answer itself (the explanation is not read as part of it). Lists: every item, nothing extra, each with its event, year or other fields asked for. Names of people and events exactly as the results write them, not abbreviated or reworded.
 - explanation: one to three sentences on how the answer was reached.
 - citations: the document ids shown in [brackets] in the results (e.g. Q117156534, SYN-LA28-004) that directly support the answer. Never a tool name."""
 
