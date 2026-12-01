@@ -8,9 +8,15 @@ scores 0. The model gets this right when asked the one question on its own.
 
 So, after the final answer and before the deterministic answer check:
 
-    trigger   (code) the status is partial; or it is answered and a tool result of
-              this question marked a fact NOT ESTABLISHED or UNCONFIRMED (the
-              evidence layer found a fact the sources leave open)
+    trigger   (code) the status is answered or partial. It first ran only beside a
+              fact the evidence layer marked NOT ESTABLISHED or UNCONFIRMED, and
+              that marker exists only for the LA 2028 records: a question about a
+              figure an ordinary article simply lacks ("how many nations", a
+              film's budget) was never checked. Replayed on the 116 answered
+              drafts of the public, dev and calibration runs, it flips none of
+              the correct ones (once "part" needs the draft's own word) and
+              catches all four two-part drafts that name a missing figure. About
+              550 tokens a question.
     ask       (one small model call) what the draft does for the question:
                 value   gives the specific thing asked for, established
                 yes_no  answers a question of whether something is so, proves,
@@ -41,7 +47,7 @@ Draft answer (status {status}): {answer}
 What does the draft do for the question?
 - "value": it states the specific thing the question asks for (a name, number, time, place, list or reason) as established
 - "yes_no": the question asks whether a source or record proves, establishes or supersedes something, and the draft gives a definite yes or no (for example "No: the blog does not supersede the jury's result")
-- "part": the question asks for several things; the draft states some of them as established and says others are not recorded or not established
+- "part": the question asks for several things; the draft states some of them as established and itself says others are not recorded or not established. Do not judge from your own knowledge whether a list or answer is complete: a draft that names no missing part is "value"
 - "none": the draft says the specific thing asked for is not recorded, not established or not verified (for example "no official duration was recorded", "the names are not given", "the corpus does not establish whether they are siblings"), possibly adding unofficial, estimated or unverified figures. A question whether something is so (not what a source shows), answered only with "the corpus does not establish it", is "none".
 
 Reply with JSON only: {{"verdict": "value" | "yes_no" | "part" | "none", "why": "<one sentence>"}}"""
@@ -58,12 +64,13 @@ def open_facts(results: list[str]) -> list[str]:
 
 
 def needs_check(final: dict | None, results: list[str]) -> bool:
-    """A partial answer is always checked: when the one thing asked for is the part
-    that is missing ("which two athletes did not start": the names are not
-    recorded), it is not_in_corpus. An answered one is checked when the evidence
-    left a fact open."""
+    """Every answered or partial draft is checked. A partial one whose missing part is
+    the one thing asked for ("which two athletes did not start": the names are not
+    recorded) is not_in_corpus; an answered one may say the asked figure is not
+    recorded, or give only part of what was asked. `results` is kept for the
+    trace's open-fact count."""
     status = str((final or {}).get("status", "")).lower()
-    return status == "partial" or (status == "answered" and bool(open_facts(results)))
+    return status in ("answered", "partial")
 
 
 def apply_verdict(final: dict, verdict: str) -> tuple[dict, str]:
