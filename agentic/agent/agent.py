@@ -223,9 +223,10 @@ class Agent:
         """One small model call on whether the answer gives what was asked, run only when
         the evidence marked a fact not established or unconfirmed (agent/verify.py)."""
         facts = verify.open_facts(rounds)
+        # The open facts trigger the check but are not shown to it: an unrelated
+        # open fact of the same event made it doubt an established answer.
         prompt = verify.PROMPT.format(question=question, status=final.get("status"),
-                                      answer=str(final.get("answer") or "")[:2500],
-                                      facts="\n".join(facts) or "(none marked by the tools)")
+                                      answer=str(final.get("answer") or "")[:2500])
         ts = now_iso()
         try:
             c = self.llm.complete([{"role": "user", "content": prompt}], json_mode=True, max_tokens=600,
