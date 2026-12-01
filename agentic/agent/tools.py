@@ -539,8 +539,11 @@ class Tools:
                              f"({m['noc']}) [{m['event_id']}]")
                 cited.append(m["event_id"])
             if team and not include_team:
-                lines.append(f"  plus {len(team)} medal(s) in team events (relays, team competitions), "
-                             f"not listed; call with include_team=true if the question asks about them")
+                # State the rule, not an invitation: an open hint ("if the question asks
+                # about them") reads "which medals" as including team medals.
+                lines.append(f"  not part of this list: {len(team)} team-event medal(s) (relays, team "
+                             f"competitions); an athlete's medals are their individual events, so they are "
+                             f"listed only for a question that names team or relay events (include_team=true)")
                 team = []
             if team:
                 lines.append("  team events (the athlete is one of the names in the medal cell):")

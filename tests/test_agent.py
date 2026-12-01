@@ -53,6 +53,32 @@ def test_answer_check_refuses_an_answer_with_no_evidence():
     assert out["status"] == "not_in_corpus" and out["answer"] == "not_in_corpus"
 
 
+class _MedalsTG(_FakeTG):
+    """Answers athlete_medals with one individual and one team medal."""
+
+    def query(self, name, params):
+        from agentic.tg.client import QueryCall
+        medal = {"athlete_id": "a1", "title": "T", "sport": "Gymnastics", "noc": "AAA", "team_size": 1,
+                 "team_event": False}
+        result = [{"athletes": [{"v_id": "a1", "attributes": {"name": "Ann Example"}}]},
+                  {"medals": [{**medal, "event_id": "E1", "event_year": 2016, "event_name": "Women's floor",
+                               "colour": "gold"},
+                              {**medal, "event_id": "E2", "event_year": 2016, "event_name": "Women's team",
+                               "colour": "gold", "team_size": 5, "team_event": True}]},
+                  {"placings": []}, {"athletes_matched": 1}, {"source_records": []}]
+        return QueryCall(name, params, result, 2, 1.0, "t")
+
+
+def test_athlete_medals_states_the_team_rule_instead_of_inviting_a_second_call():
+    tools = Tools(_MedalsTG())
+    out = tools.t_athlete_medals(Trace(tools.tg, "q1", "run"), name="Ann Example")
+    assert "Women's floor" in out.text and "Women's team" not in out.text
+    assert "only for a question that names team or relay events" in out.text
+    assert out.doc_ids == ["E1"]
+    team = tools.t_athlete_medals(Trace(tools.tg, "q1", "run"), name="Ann Example", include_team=True)
+    assert "Women's team" in team.text and team.doc_ids == ["E1", "E2"]
+
+
 def test_unknown_sport_is_an_error_listing_real_sports():
     tools = Tools.__new__(Tools)
     tools.sports = {"athletics": "Athletics", "judo": "Judo"}
