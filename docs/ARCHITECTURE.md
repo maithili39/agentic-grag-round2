@@ -6,15 +6,18 @@ corpus cannot establish. This document is the design; the README has the
 commands and the results.
 
 ```
-corpus.jsonl ──► build_graph.py ──► vertices/edges.jsonl ─┐
-   (3,530 docs)   deterministic,     (12 vertex types,     │
-                  no LLM             17 edge types)        ├─► load.py ──► TigerGraph
-             └──► vectors.py ──────► chunks + embeddings ──┘    schema, 14 installed
-                  local ONNX model   (22,720 × 384)              GSQL queries, data
+corpus.jsonl ──► build_graph.py ───────► vertices/edges.jsonl ──┐
+   (3,530 docs)   rules over each          14 vertex types,      │
+                  document's structure     22 edge types         │
+             ├──► claims.py + evidence.py ► Claim vertices,      ├─► load.py ──► TigerGraph
+             │    facts of source records,  SUPERSEDES/REPEATS/  │    schema, 15 installed
+             │    cached LLM extraction     CONFIRMS edges       │    GSQL queries, data,
+             └──► vectors.py ───────────► 22,690 chunks × 384 ──┘    vector index
+                  local ONNX model
 
-question ──► Agent ──plan──► tool calls ──► installed queries on TigerGraph ──► rows
-               ▲                                                               │
-               └──────────── evaluate: more calls, or the final answer ◄───────┘
+question ──► plan ──► query_graph(tool calls) ──► installed queries on TigerGraph ──► rows
+               ▲                                                                      │
+               └────────── evaluate: more calls, or the final answer ◄────────────────┘
                                        │
                                        ▼
              answer check (citations, status) ──► answer + trace + query log
@@ -22,12 +25,13 @@ question ──► Agent ──plan──► tool calls ──► installed quer
 
 ## 1. Documents become graph data
 
-Ingestion is rule-based and deterministic (`agentic/ingest/`). Every rule reads
-the document's own structure: infobox fields, the title pattern, result tables,
-and the `Source:` / `Published:` header of LA 2028 source records. Nothing is
-imputed: an absent field stays absent (`-1` / `""` in TigerGraph, excluded by
-every query), so "events with a nations figure" is a real count and an answer
-can say a figure is missing.
+Ingestion (`agentic/ingest/`) is rule-based. Every rule reads the document's own
+structure: infobox fields, the title pattern, result tables, and the `Source:` /
+`Published:` header of LA 2028 source records. Nothing is imputed: an absent
+field stays absent (`-1` / `""` in TigerGraph, excluded by every query), so
+"events with a nations figure" is a real count and an answer can say a figure is
+missing. The one LLM step, extracting the claims of source records (section 2), runs
+once and is committed, so a rebuild is deterministic and makes no LLM call.
 
 | Document kind | Count | Becomes |
 |---|---:|---|
@@ -35,15 +39,15 @@ can say a figure is missing.
 | Film article | 546 | `Film`; `DIRECTED_BY` / `STARRING` → `Person` |
 | Officeholder article | 73 | one `OfficeTerm` per office block; `HELD_TERM` from the holder; `TERM_PREDECESSOR` / `TERM_SUCCESSOR` → `Person` |
 | Other person article | 79 | `Person` with its infobox |
-| LA 2028 source record | 39 | `SourceRecord`; `ABOUT` → `Event`; `MENTIONS` → `Athlete` |
+| LA 2028 source record | 39 | `SourceRecord`; `ABOUT` → `Event`; `MENTIONS` → `Athlete`; `ASSERTS` → `Claim` |
 | Every document | 3,530 | `Doc` → `Chunk` (text + `emb` vector) |
 
 Details that matter for answers:
 
 - **EventSeries** links the same event across Games (`Judo, Summer, men +100 kg`),
-  keyed by the folded title words with units unified ("50-metre" = "50 metres",
-  "10 m" = "10 metre"). "The same event at more than one Games" and "nations at
-  each edition" become two-hop queries.
+  keyed by the folded event-name words with units unified ("50-metre" = "50
+  metres", "10 m" = "10 metre"). "The same event at more than one Games" and
+  "nations at each edition" become two-hop queries.
 - **Second medals.** Paris 2024 articles write `bronzeNOC2`, LA 2028 ones
   `bronze2NOC`; both are read. Medal edges carry a `DISCRIMINATOR` so a nation
   holding gold and bronze in one event keeps both edges.
@@ -56,34 +60,84 @@ Details that matter for answers:
   computed from the parsed dates at ingestion. People are keyed by article title,
   which is how other articles refer to them, and indexed under the infobox name too.
 - **Source records** are linked to the events they name, by whole-word event name
-  ("men's sabre" never matches inside "women's sabre"); a generic name ("Women's
-  individual") needs the sport or venue named too. A record that names no event
-  but names a medallist is linked to that medallist's events. Each `ABOUT` edge
-  records which rule made it. The publisher line gives an `is_signed` flag
-  (signed / certified / certificate / binding) as a hint; weighing evidence is
-  left to the agent.
+  ("men's sabre" never matches inside "women's sabre"). A generic name ("Women's
+  individual") needs the sport or venue named too, and a distinctive sport word
+  separates events that share a name and a venue. A record naming no event is
+  linked through a medallist it names (with the sport and the surname). All 39
+  records are linked; each `ABOUT` edge records which rule made it.
 - **Text and vectors.** Every document is cut into 400-token chunks (60 overlap),
   embedded locally with `BAAI/bge-small-en-v1.5` (no API key), and stored as
   `Chunk` vertices with a 384-dimension `emb` vector attribute in TigerGraph's
-  native vector index. A folded copy of the text supports exact keyword search.
+  native vector index. The synthetic-data notice is left out of embedded and
+  searched text (it was most of a short record's vector), and publication dates
+  are also written out ("28 July 2028") so a question's wording finds them. A
+  folded copy of the text supports whole-word search.
 
-## 2. TigerGraph is the only path to data
+## 2. Claims and source authority
 
-`agentic/tg/queries.gsql` holds 14 installed queries. The agent never reads the
+The source records disagree, and none says so about itself: a provisional
+scoreboard, a signed jury decision, a blog that copies the scoreboard after the
+decision. Rather than leave every question to re-derive which source wins, the
+rules of evidence run once, in the graph, and every question reads the result.
+
+- **Authority** (`authority.py`). Each record gets a tier from a fixed vocabulary
+  of source *types*, read from its publisher first, then its title and opening:
+
+  | Tier | Source type |
+  |---|---|
+  | 5 | decision: signed, certified or binding acts, juries, registers, notices; and the event article's final result |
+  | 4 | official record: timing data, registrations, schedules, logs, operations |
+  | 3 | media channels |
+  | 2 | provisional: drafts, boards marked provisional, preliminary data, open reviews |
+  | 1 | unofficial: blogs, fans, aggregators, newsletters, headlines, tourism sites, automated messages |
+
+  A claim's own qualifier ("approx.", "projected", "could not be verified") caps
+  its tier. The vocabulary names kinds of source, never a record, event or athlete,
+  so a new record of a known kind gets the right tier.
+- **Claims** (`claims.py`). Each record's facts are extracted once, at build time,
+  by the LLM with a fixed attribute vocabulary: an athlete's place, a medal count,
+  venue, scheduled and actual start, competitors, registered entries, nations,
+  badges, an incident and its duration, a timing, eligibility, nationality, the
+  nation a result is credited to. Every claim must quote the record: its quote must
+  be the record's own words (one passage, or up to three in order, which is how
+  one item of a list is quoted), and its number or time must appear in the quote.
+  A claim that fails is dropped and reported (5 of the 138 extracted: counts
+  inferred from listed names, and a date range read as a start time). Extractions are cached in
+  `claims_cache.jsonl`, keyed by the record's text and the prompt version. Event
+  articles add their infobox facts as final-record claims, in code.
+- **Resolution** (`evidence.py`). Claims are grouped by fact (event, attribute,
+  subject). In each group the highest tier wins, and among equals the one effective
+  last. An official "not recorded" makes the fact *not established*; a fact only
+  provisional or unofficial sources state is *unconfirmed*. Every other claim gets
+  the reasons it differs: lower authority; superseded; published after the decision
+  took effect (later publication is not authority); replaced (a record says what
+  it replaces); repeats an earlier record's value; a different population (42
+  registered entries vs 40 competitors). `as_of` resolves with only what was
+  published, and in effect, at a given time.
+- **In TigerGraph**: `Claim` vertices (218), `ASSERTS` from the record or article,
+  `CLAIM_OF` to the event, and `SUPERSEDES` (with its reason), `REPEATS` and
+  `CONFIRMS` between claims. The `event_claims` query returns an event's claims
+  and their edges; the `evidence` tool resolves them and shows each fact's accepted
+  value with the reason every other source differs.
+
+## 3. TigerGraph is the only path to data
+
+`agentic/tg/queries.gsql` holds 15 installed queries. The agent never reads the
 corpus file: every fact in an answer arrives through one of these queries.
 
 | Query | What it does |
 |---|---|
-| `find_events` | Filter events by sport, season, years, event-name words, NOC; sort by nations or competitors with max/min computed in the query |
+| `find_events` | Filter events by sport, season, years, event-name words, NOC; sort by nations or competitors with max/min computed in the query; the source records linked to each event (`ABOUT`) |
 | `medal_table` | Medals grouped per nation (`WON_BY_NATION`) or per athlete (`MEDAL`), counted as sets of event keys |
 | `repeat_medalists` | Athletes with the same medal in the same `EventSeries` at N+ Games |
 | `event_history` | Every edition of an event series, with max/min nations per series |
-| `athlete_medals` | An athlete's medal and result-table edges |
+| `athlete_medals` | An athlete's medal and result-table edges, and the source records that mention them |
 | `games_step` | Walk `NEXT_EDITION` between Games |
-| `doc_chunks` | A document's chunks in order |
-| `text_search` | Chunks containing every term |
+| `doc_chunks` | A document's chunks in order, and the records linked to its event |
+| `text_search` | Chunks ranked by how many of the words they contain (whole words) |
 | `vector_search` | `vectorSearch()` over `Chunk.emb`, optionally restricted to one document kind |
-| `sources` | Source records by event (`ABOUT`), athlete (`MENTIONS`), words and publication date |
+| `sources` | Every source record about an event (`ABOUT`) or naming an athlete (`MENTIONS`); words and a publication date mark matches |
+| `event_claims` | An event's claims with their `SUPERSEDES` / `REPEATS` / `CONFIRMS` edges |
 | `find_films` | Films by title, director or actor, with gross/budget ratios computed in the query |
 | `person_info` | A person's infobox and filmography |
 | `office_terms` | A person's terms plus the same office's terms held by their predecessors and successors, with total days summed |
@@ -92,42 +146,50 @@ corpus file: every fact in an answer arrives through one of these queries.
 Name matching is whole-word: `words` attributes hold folded words padded with
 spaces (`" men 100 metre "`) and the queries test `LIKE "% men %"`.
 
-## 3. The agent's tools
+## 4. The agent's tools
 
-`agentic/agent/tools.py` wraps the queries as 13 tools. A tool normalises its
+`agentic/agent/tools.py` wraps the queries as 14 tools. A tool normalises its
 arguments (folded words; the sport checked against the graph's own sport list),
 runs its queries as numbered trace steps, and renders rows compactly with every
 document id in `[brackets]` so the model can cite exactly what it saw.
 
 `find_events`, `medal_table`, `repeat_winners`, `event_history`,
 `athlete_medals`, `games_step`, `read_document`, `text_search`,
-`semantic_search`, `source_records`, `find_films`, `person_info`, `office_terms`.
+`semantic_search`, `source_records`, `evidence`, `find_films`, `person_info`,
+`office_terms`.
 
 None of them knows a question type. There is no "answer the trend question"
 function; there is `event_history`, and the model decides when a question is
 about a trend. Counting, grouping, sorting and extremes happen in GSQL; the
 model reads results, it does not compute them.
 
-Lookups that come back empty say what does exist: an empty `find_events` lists
-the events in that sport and Games, and an `event_history` with no exact name
-lists the closest names without their data, so a near miss cannot be mistaken
-for the event asked about and "not in the corpus" rests on evidence.
+- **Hybrid text search.** `text_search` fuses the whole-word ranking with
+  TigerGraph vector search by reciprocal rank, so a paraphrase still finds the
+  passage; a kind filter with no passage holding every word is widened to all kinds.
+- **Linked evidence travels with results.** A single event or athlete result shows
+  the source records linked to it in the graph, in full (oldest first, citable),
+  so a record about an event is never invisible to a question about that event.
+- **Empty lookups say what does exist**: an empty `find_events` lists the events in
+  that sport and Games, and an `event_history` with no exact name lists the closest
+  names without their data, so a near miss cannot be mistaken for the event asked
+  about and "not in the corpus" rests on evidence.
 
-## 4. How the agent decides what to do next
+## 5. How the agent decides what to do next
 
 `agentic/agent/agent.py`, one system prompt (`agentic/agent/prompt.py`) for every turn:
 
-1. **Plan.** The model reads the question and requests every tool call it expects
-   to need, in one JSON reply (up to five calls, run together).
+1. **Plan.** The model reads the question and calls the `query_graph` function with
+   every tool call it expects to need (up to five, run together).
 2. **Act.** Each call runs its installed queries on TigerGraph; each query is a
    trace step and a query-log line.
-3. **Evaluate.** The model reads the results and either requests more calls (a
-   retry with other words, a document to read, the sources behind a result) or
-   writes the final answer: status, answer, explanation, citations.
-4. **Stop.** The model stops when the evidence answers the question. A hard cap
-   of five model calls bounds cost (plus up to four retries of a generation the
-   provider rejected, whose tokens are counted); the last turn must answer. An answer written
-   before any query is refused and sent back.
+3. **Evaluate.** The model reads the results and either calls `query_graph` again
+   (a retry with other words, a document to read, the sources or the evidence behind
+   a result) or replies with the final answer as labelled text: status, answer,
+   explanation, citations.
+4. **Stop.** The model stops when the evidence answers the question. A hard cap of
+   five model calls bounds cost (plus up to four retries of a generation the
+   provider rejected, whose tokens are counted); on the last turn no function is
+   offered, so it must answer. An answer written before any query is refused.
 5. **Check.** A deterministic, question-agnostic step keeps only citations some
    tool returned, and turns an "answered" with no evidence at all into
    `not_in_corpus`. It is recorded as the `answer_check` trace step.
@@ -136,9 +198,11 @@ The prompt carries general rules of evidence taken from the brief's challenges:
 official decisions outrank provisional displays and unofficial reports; later
 publication of older data does not win; apply stated effective times and
 supersessions; keep registrations, starters, badges and estimates apart; missing
-evidence is not evidence of absence. It names no event, athlete or answer.
+evidence is not evidence of absence. The `evidence` tool applies the same rules
+per fact, so the model's job is to read the resolution and explain it. The prompt
+names no event, athlete or answer.
 
-## 5. Traces, logs and metrics
+## 6. Traces, logs, metrics and the release checks
 
 - Every step is appended as it happens (`agentic/agent/trace.py`): LLM steps
   carry billed input/output tokens; TigerGraph steps carry the installed query
@@ -148,8 +212,17 @@ evidence is not evidence of absence. It names no event, athlete or answer.
   two cannot disagree.
 - `metrics.json` is computed from the answer files only (plus the judge file for
   public accuracy); its definitions are written into it.
+- Each run records its git commit, whether any code was uncommitted, the settings
+  and the questions file's hash; `--release` refuses uncommitted code and partial
+  sets, so the recorded commit is the code that produced the answers.
+- `agentic/eval/validate.py` checks a submission against every rule of the brief
+  without calling TigerGraph or the LLM; `agentic/eval/reproduce.py` answers
+  submitted questions again and compares status, answer, citations and the
+  sequence of TigerGraph calls.
 
-## 6. Settings
+## 7. Settings
 
 One model for every call: Groq `openai/gpt-oss-120b`, temperature 0, fixed seed,
-JSON output. The same code and settings produce both answer files.
+medium reasoning effort. Tool requests are function calls (`query_graph`); the
+final answer is labelled plain text. The same code and settings produce both
+answer files.
