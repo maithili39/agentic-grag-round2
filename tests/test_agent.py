@@ -120,6 +120,21 @@ def test_a_year_filter_says_what_it_left_out():
     assert "NOT in this list" not in whole.text and whole.doc_ids == ["E1996", "E2016"]
 
 
+class _EmptyTG(_FakeTG):
+    def query(self, name, params):
+        from agentic.tg.client import QueryCall
+        return QueryCall(name, params, [{"events": []}], 0, 1.0, "t")
+
+
+def test_an_empty_games_says_the_corpus_lacks_it_not_that_nothing_happened():
+    tools = Tools(_EmptyTG())
+    params = {"sport": "boxing", "season": "Summer", "year_from": 2008, "year_to": 2008,
+              "name_words": ["light", "flyweight"], "noc": ""}
+    out = tools._no_events(Trace(tools.tg, "q1", "run"), params)
+    assert out.status == "empty" and "no event article at all" in out.text
+    assert "not that the event was not held" in out.text
+
+
 def test_unknown_sport_is_an_error_listing_real_sports():
     tools = Tools.__new__(Tools)
     tools.sports = {"athletics": "Athletics", "judo": "Judo"}
