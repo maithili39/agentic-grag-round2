@@ -11,6 +11,7 @@ same calls serve questions nobody has written yet.
 """
 from __future__ import annotations
 
+import inspect
 import re
 import time
 from collections import defaultdict
@@ -183,6 +184,24 @@ def _event_line(e: dict) -> str:
     return f"{line}\n    {linked}" if linked else line
 
 
+def unnest(args: dict, params: set[str]) -> dict:
+    """Tool arguments as meant. The model sometimes nests a whole call's arguments
+    in one of them (event={"event": "women's triple jump", "sport": "Athletics",
+    "year": 2028}); taken literally, that is an event named after a dict, which
+    matches nothing and reads as "not in the corpus". A dict value whose keys are
+    this tool's parameters is lifted into the call (keys given at the top level
+    win); empty values are dropped."""
+    out = {k: v for k, v in args.items() if not isinstance(v, dict) and v not in (None, "")}
+    for k, v in args.items():
+        if isinstance(v, dict) and v and set(v) <= params:
+            for inner, value in v.items():
+                if value not in (None, "") and inner not in out:
+                    out[inner] = value
+        elif isinstance(v, dict) and v:
+            out[k] = v  # not a nested call: left for the tool to refuse
+    return out
+
+
 class Tools:
     """All tools over one TigerGraph connection."""
 
@@ -215,7 +234,7 @@ class Tools:
         if fn is None or not isinstance(args, dict):
             return ToolOutput(f"unknown tool {name!r} or bad args", status="error")
         try:
-            return fn(trace, **{k: v for k, v in args.items() if v not in (None, "")})
+            return fn(trace, **unnest(args, set(inspect.signature(fn).parameters) - {"trace"}))
         except ToolError as exc:
             return ToolOutput(f"error: {exc}", status="error")
         except TypeError as exc:
