@@ -6,6 +6,13 @@ honest number is the one that was billed.
 
 Temperature 0 and a fixed seed are sent on every call so that a judge re-running
 a question gets the same plan and answer as far as the provider allows.
+
+Providers (LLM_PROVIDER): groq through its own client; gemini through Google's
+OpenAI-compatible endpoint with the `openai` client. Both speak the same chat
+API, so nothing above this module knows which one answers. A provider that
+rejects an optional parameter (seed, parallel_tool_calls, reasoning_effort) has
+it dropped for the rest of the run, and `dropped` records which, so the run
+manifest says exactly what was sent.
 """
 from __future__ import annotations
 
@@ -15,7 +22,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from groq import APIConnectionError, APIStatusError, BadRequestError, Groq, RateLimitError
+import groq
+from groq import Groq
 
 from agentic.config import LLMSettings
 
@@ -30,6 +38,28 @@ class QuotaExhausted(RuntimeError):
 
 TOOL_CALL_FAILED = "tool_use_failed"
 TOO_LARGE = "request_too_large"
+# Parameters a provider may not accept; dropped (and recorded) when one says so.
+OPTIONAL_PARAMS = ("seed", "parallel_tool_calls", "reasoning_effort")
+_UNSUPPORTED = re.compile(r"unsupported|not supported|unknown|unrecognized|invalid|not allowed|extra", re.I)
+
+
+def _error_classes() -> dict[str, tuple[type[BaseException], ...]]:
+    """The same four errors from each client library that is installed."""
+    mods = [groq]
+    try:
+        import openai
+        mods.append(openai)
+    except ImportError:
+        pass
+    return {name: tuple(getattr(m, name) for m in mods)
+            for name in ("RateLimitError", "BadRequestError", "APIStatusError", "APIConnectionError")}
+
+
+def unsupported_param(message: str, sent: dict) -> str:
+    """The optional parameter a provider's 400 says it does not accept, or ''."""
+    if not _UNSUPPORTED.search(message):
+        return ""
+    return next((p for p in OPTIONAL_PARAMS if p in sent and p in message), "")
 
 
 @dataclass
@@ -76,9 +106,15 @@ class LLM:
         self._client = self._make()
         self._remaining: int | None = None
         self._reset_s = 0.0
+        self.dropped: set[str] = set()
+        self._err = _error_classes()
 
-    def _make(self) -> Groq:
-        return Groq(api_key=self._keys[self._i], timeout=120.0, max_retries=0)
+    def _make(self):
+        s = self.settings
+        if s.provider == "groq" and not s.base_url:
+            return Groq(api_key=self._keys[self._i], timeout=120.0, max_retries=0)
+        from openai import OpenAI  # the OpenAI-compatible endpoints (gemini)
+        return OpenAI(api_key=self._keys[self._i], base_url=s.base_url, timeout=120.0, max_retries=0)
 
     def _rotate(self) -> bool:
         if len(self._keys) < 2:
@@ -110,7 +146,10 @@ class LLM:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = tool_choice
             kwargs["parallel_tool_calls"] = False
+        for p in self.dropped:
+            kwargs.pop(p, None)
 
+        E = self._err
         started = time.perf_counter()
         throttled = 0.0
         # Round-robin over the keys, one call each: a single call can use most of
@@ -130,10 +169,14 @@ class LLM:
                 resp = raw.parse()
                 choice = resp.choices[0]
                 usage = resp.usage
+                tin = getattr(usage, "prompt_tokens", 0) or 0
+                tout = getattr(usage, "completion_tokens", 0) or 0
+                # Billed reasoning tokens some providers leave out of completion_tokens.
+                tout = max(tout, (getattr(usage, "total_tokens", 0) or 0) - tin)
                 return Completion(
                     text=(choice.message.content or "").strip(),
-                    input_tokens=getattr(usage, "prompt_tokens", 0) or 0,
-                    output_tokens=getattr(usage, "completion_tokens", 0) or 0,
+                    input_tokens=tin,
+                    output_tokens=tout,
                     ms=round((time.perf_counter() - started) * 1000, 1),
                     throttled_ms=round(throttled * 1000, 1),
                     finish_reason=choice.finish_reason or "",
@@ -141,7 +184,7 @@ class LLM:
                                  "arguments": tc.function.arguments or "{}"}
                                 for tc in (choice.message.tool_calls or [])],
                 )
-            except RateLimitError as exc:
+            except E["RateLimitError"] as exc:
                 last = exc
                 limited += 1
                 wait = _retry_after(exc, attempt)
@@ -153,7 +196,16 @@ class LLM:
                 time.sleep(wait)
                 throttled += wait
                 self._rotate()
-            except BadRequestError as exc:
+            except E["BadRequestError"] as exc:
+                # A parameter this provider does not take: drop it for the rest of
+                # the run (recorded in `dropped`) and send the call again. Checked
+                # first, so it is never mistaken for a model's malformed tool call.
+                param = unsupported_param(str(exc), kwargs)
+                if param:
+                    kwargs.pop(param)
+                    self.dropped.add(param)
+                    last = exc
+                    continue
                 # The provider validates a generated tool call and rejects a
                 # malformed one with a 400. That is the model's mistake, not a
                 # broken request: it is returned so the caller can ask again.
@@ -172,7 +224,7 @@ class LLM:
                     last = exc
                     continue
                 raise
-            except (APIStatusError, APIConnectionError) as exc:
+            except E["APIStatusError"] + E["APIConnectionError"] as exc:
                 status = getattr(exc, "status_code", 500) or 500
                 if status == 413 and rejections_ok:
                     # One request above the per-minute token allowance. Not
@@ -181,7 +233,7 @@ class LLM:
                                       input_tokens=0, output_tokens=0,
                                       ms=round((time.perf_counter() - started) * 1000, 1),
                                       throttled_ms=round(throttled * 1000, 1), finish_reason=TOO_LARGE)
-                if status < 500 and not isinstance(exc, APIConnectionError):
+                if status < 500 and not isinstance(exc, E["APIConnectionError"]):
                     raise
                 last = exc
                 wait = min(2.0 * 2 ** attempt, _MAX_SLEEP_S)

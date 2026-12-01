@@ -17,7 +17,7 @@ import argparse
 import json
 from pathlib import Path
 
-from agentic.config import DATA_DIR, ROOT
+from agentic.config import DATA_DIR, ROOT, LLMSettings
 from agentic.eval.grade import GraderCache, Nations, grade
 from agentic.eval.metrics import write_metrics
 
@@ -63,7 +63,7 @@ def judge(questions: Path, answers_path: Path, meta: Path | None = None, llm=Non
         raise SystemExit(f"{answers_path} has no answers to grade")
     nations = Nations.load(ROOT / "eval" / "ioc_codes.json")
     cache = GraderCache(DATA_DIR / "grader_cache.jsonl")
-    llm = llm or LLM()
+    llm = llm or LLM(LLMSettings.for_grader())  # the grader keeps its calibrated model
     rows = []
     for a in answers:
         ref = refs[a["qid"]]

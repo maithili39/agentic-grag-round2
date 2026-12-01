@@ -4,7 +4,8 @@ version = "2.0.0"
 description = "Agentic GraphRAG on TigerGraph: plans its own steps, weighs conflicting sources, says what the corpus cannot establish"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "groq==1.7.0",          # LLM calls (gpt-oss-120b)
+    "groq==1.7.0",          # LLM calls on Groq (gpt-oss-120b)
+    "openai==3.61.0",       # LLM calls on OpenAI-compatible endpoints (Gemini)
     "pyTigerGraph==2.0.4",  # every read and write to the graph
     "fastembed==0.8.0",     # local ONNX embeddings for TigerGraph's vector index; no API key
     "tiktoken==0.14.0",     # chunk boundaries only
