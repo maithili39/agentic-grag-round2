@@ -356,15 +356,19 @@ class Tools:
         if not (params.get("name_words") or params.get("noc")):
             return ToolOutput(msg, status="empty")
         if not (params.get("sport") or params.get("year_from") or params.get("year_to", 9999) != 9999):
-            return ToolOutput(msg + ". Add a sport or year to list the events that exist.", status="empty")
+            return ToolOutput(msg + ". Add a sport or year to list the events the corpus has articles for.", status="empty")
         broad = {**params, "name_words": [], "noc": "", "sort_by": "", "lim": 120}
         call = trace.tg_query("find_events", "find_events", broad)
         rows = sorted(_rows(call.result, "events"), key=lambda e: (e.get("year", 0), e.get("title", "")))
+        # Say what the corpus lacks, not what happened: "no events at all" was read as
+        # "the event was not held" for a Games whose articles are simply not in the corpus.
         if not rows:
-            return ToolOutput(msg + f"; no events at all {self._describe(broad)}", status="empty")
+            return ToolOutput(msg + f"; the corpus has no event article at all {self._describe(broad)}. "
+                              "That says only that the corpus does not record it, not that the event "
+                              "was not held", status="empty")
         names = sorted({f"{e.get('event_name')} ({e.get('sport')} {e.get('year')})" for e in rows})
-        return ToolOutput(f"{msg}. The {len(names)} event(s) that exist {self._describe(broad)}: "
-                          + "; ".join(names), status="empty")
+        return ToolOutput(f"{msg}. The {len(names)} event(s) with an article in the corpus "
+                          f"{self._describe(broad)}: " + "; ".join(names), status="empty")
 
     def _resolve_events(self, trace: Trace, tool: str, sport=None, season=None, year=None,
                         event=None) -> list[dict]:
