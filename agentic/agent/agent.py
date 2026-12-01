@@ -74,7 +74,7 @@ def parse_calls(obj: dict) -> list[dict]:
     return calls
 
 
-_LABEL = re.compile(r"^\s*\**\s*(STATUS|ANSWER|EXPLANATION|CITATIONS)\s*\**\s*:\s*\**", re.I | re.M)
+_LABEL = re.compile(r"^\s*\**\s*(STATUS|ANSWER|SOURCES|EXPLANATION|CITATIONS)\s*\**\s*:\s*\**", re.I | re.M)
 
 
 def parse_final(text: str) -> dict | None:
@@ -95,7 +95,18 @@ def parse_final(text: str) -> dict | None:
     status = re.sub(r"[^a-z_]", "", fields["status"].lower().replace(" ", "_").split("|")[0])
     cites = re.findall(r"(?:SYN-LA28-S?\d+|Q\d+)", fields.get("citations", ""))
     return {"status": status, "answer": fields["answer"], "explanation": fields.get("explanation", ""),
-            "citations": cites}
+            "sources": fields.get("sources", ""), "citations": cites}
+
+
+def with_sources(answer, sources: str):
+    """The answer text with the SOURCES lines after it: the answer is what is read, so
+    why each disagreeing source differs belongs in it. A placeholder ("none", "n/a")
+    adds nothing."""
+    lines = [ln.strip().lstrip("-• ").strip() for ln in str(sources or "").splitlines()]
+    lines = [ln for ln in lines if ln and not re.fullmatch(r"(none|n/?a|-+|\(.*leave.*\))\.?", ln, re.I)]
+    if not lines or not isinstance(answer, str):
+        return answer
+    return answer.rstrip() + "\nOther sources: " + "; ".join(lines)
 
 
 def _arguments(call: dict) -> dict:
@@ -246,6 +257,8 @@ class Agent:
             answer = "not_in_corpus"
         elif answer in (None, ""):
             answer = ""
+        else:
+            answer = with_sources(answer, final.get("sources", ""))
         trace.local("answer_check", started, ts, citations_kept=len(kept), notes=notes)
         return {
             "qid": qid,

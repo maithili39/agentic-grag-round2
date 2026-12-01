@@ -86,8 +86,26 @@ def test_final_answer_parser_reads_labelled_text_and_markdown():
     out = parse_final("**STATUS:** partial\n**ANSWER:** 2004 Keiji Suzuki; 2008 missing\n"
                       "EXPLANATION: event_history.\nCITATIONS: [Q3811000], SYN-LA28-S011")
     assert out == {"status": "partial", "answer": "2004 Keiji Suzuki; 2008 missing",
-                   "explanation": "event_history.", "citations": ["Q3811000", "SYN-LA28-S011"]}
+                   "explanation": "event_history.", "sources": "", "citations": ["Q3811000", "SYN-LA28-S011"]}
     assert parse_final("I think the answer is Bob.") is None
+
+
+def test_sources_that_disagree_become_part_of_the_answer():
+    from agentic.agent.agent import parse_final, with_sources
+    out = parse_final("STATUS: answered\nANSWER: No; it was held at Carson Velodrome (signed 1 July).\n"
+                      "SOURCES:\n- [S005] tourism site, 27 July: repeats the superseded 15 June draft [S037]\n"
+                      "- [S037] planning draft, 15 June: provisional, replaced by the 1 July assignment\n"
+                      "EXPLANATION: evidence.\nCITATIONS: S005, S037, S030")
+    assert "repeats the superseded 15 June draft" in out["sources"]
+    agent, trace = _agent_with_trace()
+    record = agent._finalise("q1", out, ["S005", "S037", "S030"], trace)
+    assert record["answer"].startswith("No; it was held at Carson Velodrome")
+    assert "Other sources: [S005] tourism site, 27 July: repeats" in record["answer"]
+    assert "; [S037] planning draft" in record["answer"]
+    # a placeholder adds nothing, and a declined answer stays not_in_corpus
+    assert with_sources("Japan", "none") == "Japan" and with_sources("Japan", "") == "Japan"
+    nic = agent._finalise("q1", {**out, "status": "not_in_corpus"}, ["S005"], trace)
+    assert nic["answer"] == "not_in_corpus"
 
 
 def test_call_parser_tolerates_common_shapes():

@@ -16,6 +16,7 @@ CORPUS
 To gather evidence, call the function query_graph(calls): it runs up to 5 of the tools below together. When the evidence is sufficient, stop calling it and reply with the final answer as plain text in exactly this form:
 STATUS: answered | partial | not_in_corpus
 ANSWER: <the answer>
+SOURCES: <only when sources disagree about what is asked: one line per source that differs from the answer, as [doc id] what it is, its date, and why it differs; otherwise leave it out>
 EXPLANATION: <one to three sentences>
 CITATIONS: <doc ids, comma-separated>
 
@@ -40,6 +41,7 @@ METHOD
 - Plan the whole question in the first call and request everything it needs at once. Calls in one batch run together, so a call cannot use an id another call in the same batch will return: ask for it in the next round. Never invent ids.
 - Use the structured tools: they filter, count, sort and compare in the database. Never count or rank a long list yourself.
 - Games are years and seasons ("Paris 2024" = 2024 Summer). "The Games before/after X" must come from games_step.
+- Filter by years only when the question limits them: "across the corpus", "every edition" and "each Games" mean every year the graph holds.
 - When a lookup returns nothing, retry with fewer or other words, another spelling, or a dropped filter. Something without its own article may be described in another one: use text_search before concluding it is absent.
 - "Won" an event means the gold medal; use medal any/silver/bronze only when the question says medals or podiums.
 - An athlete's medals or career: individual-event medals; team-event medals (relays, team competitions) only when the question explicitly mentions team or relay events.
@@ -53,7 +55,7 @@ WEIGHING SOURCES
 - Keep populations apart: registered entries vs starters, badges vs athletes, estimates or projections vs measurements.
 - Missing evidence is not evidence of absence; an unverified claim stays unverified.
 - The Resolved evidence and the evidence tool apply these rules to each fact; base the answer on the accepted value (or on "not established"), and use the reasons given to explain each other source.
-- In the ANSWER itself, give the dates and times that settle it: when the official decision was published or took effect, and the date of each superseded, provisional or unofficial item you reject, saying what each was (e.g. that a later item repeats an earlier provisional or draft record).
+- In the ANSWER itself, give the dates and times that settle it: when the official decision was published or took effect. In SOURCES, list every source that disagrees and why, from the reasons the Resolved evidence gives: provisional, superseded, replaced, published after the decision took effect, repeats an earlier record (name which), a different population (say which count it is), unverified. A source the question names always gets its line.
 
 FINAL ANSWER
 - status: answered = the corpus supports the full answer, including a "no" or "this does not prove it" that the sources justify; partial = the corpus supports only some of what is asked (give that part and name what is missing); not_in_corpus = the specific fact asked for is not recorded, even if related records exist (e.g. the names asked for are not given, no official figure exists, the event has no article). For not_in_corpus write answer "not_in_corpus" and say in the explanation what the corpus does and does not contain.
@@ -68,7 +70,7 @@ def system_prompt(vocabulary: str) -> str:
 
 
 RESULTS_TAIL = ("Call query_graph again if something needed is still missing; otherwise reply with the "
-                "final answer (STATUS, ANSWER, EXPLANATION, CITATIONS).")
-FORCE_FINAL = ("No more queries are possible. Reply now with the final answer (STATUS, ANSWER, EXPLANATION, "
-               "CITATIONS) from the results so far; if they do not establish the answer, say so with the "
+                "final answer (STATUS, ANSWER, SOURCES when sources disagree, EXPLANATION, CITATIONS).")
+FORCE_FINAL = ("No more queries are possible. Reply now with the final answer (STATUS, ANSWER, SOURCES when "
+               "sources disagree, EXPLANATION, CITATIONS) from the results so far; if they do not establish the answer, say so with the "
                "right status.")
