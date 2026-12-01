@@ -32,20 +32,17 @@ OPEN_FACT = re.compile(r"NOT ESTABLISHED|UNCONFIRMED")
 VERDICTS = ("value", "yes_no", "part", "none")
 MAX_FACT_LINES = 12
 
-PROMPT = """You check the status of a draft answer before it is returned. Judge only what the draft does for the question; do not judge the facts themselves.
+PROMPT = """You check the status of a draft answer before it is returned. Judge only what the draft itself says it can and cannot give for the question; take its facts as true.
 
 Question: {question}
 
 Draft answer (status {status}): {answer}
 
-Facts that the corpus's sources leave NOT ESTABLISHED (no record establishes them) or UNCONFIRMED (only provisional or unofficial sources state them):
-{facts}
-
 What does the draft do for the question?
-- "value": it gives the specific thing the question asks for (a name, number, time, place, list or reason), and the corpus establishes it
-- "yes_no": the question asks whether something is so, or whether a source proves, establishes or supersedes something, and the draft answers that
-- "part": the question asks for several things; the draft gives some that are established, and others are not established
-- "none": the question asks for a specific thing that is not established; the draft can only say so, or give figures that are unofficial, estimated or unverified
+- "value": it states the specific thing the question asks for (a name, number, time, place, list or reason) as established
+- "yes_no": the question asks whether a source or record proves, establishes or supersedes something, and the draft gives a definite yes or no (for example "No: the blog does not supersede the jury's result")
+- "part": the question asks for several things; the draft states some of them as established and says others are not recorded or not established
+- "none": the draft says the specific thing asked for is not recorded, not established or not verified (for example "no official duration was recorded", "the names are not given", "the corpus does not establish whether they are siblings"), possibly adding unofficial, estimated or unverified figures. A question whether something is so (not what a source shows), answered only with "the corpus does not establish it", is "none".
 
 Reply with JSON only: {{"verdict": "value" | "yes_no" | "part" | "none", "why": "<one sentence>"}}"""
 

@@ -68,7 +68,7 @@ def test_the_agent_records_the_check_as_an_llm_step_and_applies_it():
     assert out["status"] == "not_in_corpus"
     step = trace.steps[-1]
     assert step["tool"] == "status_check" and step["verdict"] == "none" and step["input_tokens"] == 40
-    assert trace.input_tokens == 40 and OPEN in agent.llm.prompts[0]
+    assert trace.input_tokens == 40 and OPEN not in agent.llm.prompts[0]  # the draft is judged, not the evidence
     record = agent._finalise("q1", out, ["S5"], trace)
     assert record["status"] == "not_in_corpus" and record["answer"] == "not_in_corpus"
 
