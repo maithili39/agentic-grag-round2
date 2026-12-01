@@ -32,8 +32,11 @@ Walk the README diagram, then one concrete thread through it:
    edges record how claims about one fact relate. The rules of evidence run once, in
    the graph, not afresh in every answer.
 3. **Agent**: plan → `query_graph` calls → 15 installed GSQL queries → evaluate →
-   answer; at most five model calls; a deterministic answer check keeps only
-   citations a tool returned.
+   answer; at most five model calls. A repeated call is answered from its earlier
+   result (`repeat_call`); a year filter the question never set is reported with
+   what it left out. Then a small `status_check` call (does the draft give what was
+   asked, part of it, or only say it is not recorded?) and a deterministic
+   `answer_check` that keeps only citations a tool returned.
 4. **Every number is checkable**: trace steps carry tokens or query, parameters and
    rows; each TigerGraph step is a line of the query log with the same timestamp;
    `metrics.json` is recomputed from the answers by `agentic.eval.validate`.
@@ -52,7 +55,7 @@ status, citations and totals. Point out, as they appear:
 - for an LA 2028 question, the **Resolved evidence** block in the tool result:
   the accepted value, and why each other source differs;
 - the status: `partial` names what is missing, `not_in_corpus` says what the
-  corpus does contain.
+  corpus does contain; the `status_check` step shows the verdict that set it.
 
 ## 3. Reproduce submitted hidden answers (the judges choose the questions)
 
@@ -88,5 +91,5 @@ grep '"qid": "r2-007"' submission/logs/tigergraph_query_log_hidden.jsonl
 |---|---|
 | `TigerGraph is not up` | `docker start tg-round2`, then `agentic.tg.wait`; services take about 2 minutes |
 | Rate-limit waits in the trace | Normal on the free tier: the step records `rate_limit_wait_ms`; let it run |
-| `QuotaExhausted` | The day's tokens are used up on every key; add a key to `GROQ_API_KEYS` in `.env` |
+| `QuotaExhausted` | The day's tokens are used up on every key of the provider (`LLM_PROVIDER` in `.env`); add a key to its `..._API_KEYS`. Live questions may use another provider than the submission runs; say so, since the runs' manifest records theirs |
 | A changed answer in `reproduce` | Show the comparison line: status and graph calls usually still match; explain temperature 0 is near-deterministic |
