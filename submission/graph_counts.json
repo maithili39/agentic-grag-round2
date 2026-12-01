@@ -7,7 +7,7 @@
     "Claim": 218,
     "Doc": 3530,
     "Event": 2727,
-    "EventSeries": 648,
+    "EventSeries": 634,
     "Film": 546,
     "Games": 23,
     "Nation": 145,
@@ -17,7 +17,7 @@
     "Sport": 48,
     "Venue": 403
   },
-  "vertices_total": 43135,
+  "vertices_total": 43121,
   "edges": {
     "ABOUT": 43,
     "ASSERTS": 218,
