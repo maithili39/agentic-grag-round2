@@ -100,7 +100,7 @@ does not compute them.
 2. **Act** — each call runs installed queries on TigerGraph; each query is a trace step and a query-log line.
 3. **Evaluate** — the model reads the results and either asks for more (retry with other words, read an article, fetch the sources behind a result) or answers. An LA 2028 event's results carry its *Resolved evidence*: for each disputed fact, the accepted value and why every other source differs. A call repeated within the question is answered from its earlier result (`repeat_call` step), not queried again.
 4. **Stop** — when the evidence answers the question; at most five LLM calls (plus up to four retries of a rejected generation, tokens counted), the last must answer; an answer before any query is refused. The answer names each disagreeing source and why it differs (`SOURCES`, appended to the answer).
-5. **Status check** — a partial answer, or an answered one beside a fact the evidence left NOT ESTABLISHED or UNCONFIRMED, gets one small model call on what the draft gives: the value asked for, a definite yes/no, part of it, or nothing established; code sets `not_in_corpus` or `partial` from that (`status_check` step).
+5. **Status check** — every answered or partial draft gets one small model call (about 550 tokens) on what the draft gives: the value asked for, a definite yes/no, part of it, or nothing established; code sets `not_in_corpus` or `partial` from that (`status_check` step).
 6. **Answer check** — a deterministic step keeps only citations a tool returned and refuses "answered" with no evidence.
 
 The prompt carries general rules of evidence from the brief (official decisions

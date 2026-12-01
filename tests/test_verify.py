@@ -14,10 +14,11 @@ from agentic.agent.trace import Trace
 OPEN = "incident_duration · pause: NOT ESTABLISHED by any record — [S5] operations (official record)"
 
 
-def test_the_check_runs_on_partial_answers_and_on_answers_beside_an_open_fact():
+def test_the_check_runs_on_every_answered_or_partial_draft():
     assert verify.needs_check({"status": "partial"}, [])
     assert verify.needs_check({"status": "answered"}, [f"Resolved evidence:\n{OPEN}"])
-    assert not verify.needs_check({"status": "answered"}, ["venue: = Hall A — [E1] event article"])
+    # an ordinary article that lacks the asked figure carries no open-fact marker
+    assert verify.needs_check({"status": "answered"}, ["venue: = Hall A — [E1] event article"])
     assert not verify.needs_check({"status": "not_in_corpus"}, [OPEN])
     assert verify.open_facts([OPEN, OPEN + "\nother"]) == [OPEN]
 

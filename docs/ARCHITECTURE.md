@@ -208,11 +208,14 @@ model reads results, it does not compute them.
    result (a `repeat_call` step) rather than queried again. The final answer
    names each source that disagrees and why (`SOURCES`, appended to the answer).
 5. **Status check.** The model writes the right content under the wrong status
-   ("no official duration was recorded", marked answered). A partial answer, or an
-   answered one beside a fact the evidence left NOT ESTABLISHED or UNCONFIRMED,
-   gets one small model call that judges only what the draft says: it gives the
-   value asked for, a definite yes/no about what a source shows, part of what was
-   asked, or nothing established. Code sets `not_in_corpus` (keeping the draft in
+   ("no official duration was recorded", or "budget: not stated; gross: $11.3
+   million", marked answered). Every answered or partial draft gets one small
+   model call that judges only what the draft says: it gives the value asked for,
+   a definite yes/no about what a source shows, part of what was asked (which the
+   draft itself must say is missing: the check never judges completeness from its
+   own knowledge), or nothing established. It first ran only beside a fact the
+   evidence layer left open, which exists only for the LA 2028 records, so a figure
+   an ordinary article lacks was never checked. Code sets `not_in_corpus` (keeping the draft in
    the explanation as what the corpus contains) or `partial`. A `status_check` step.
 6. **Answer check.** A deterministic, question-agnostic step keeps only citations some
    tool returned, and turns an "answered" with no evidence at all into

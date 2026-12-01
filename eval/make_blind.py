@@ -1,6 +1,14 @@
 """Build eval/blind_questions.jsonl: a sealed check on honesty and calibration.
 
     python eval/make_blind.py [data/graph]
+    python eval/make_blind.py --seed 7 --prefix calib --out eval/calib_questions.jsonl         --exclude eval/blind_questions.jsonl
+
+The second form builds an open calibration set the same way, from other
+documents: it is the one to read and tune on, so this set stays sealed.
+
+The committed blind set was generated with the dev set as of commit 49c6c0d
+(documents used by public or dev questions are skipped); the dev set was
+regenerated afterwards, and none of the blind questions shares a document with it.
 
 The dev set has been read during development, and it holds only 4
 not-in-corpus and 3 partial questions, so one question moves either score by
@@ -24,6 +32,7 @@ questions are not tuned on: the agent never reads this file or its output.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import random
 import re
@@ -54,19 +63,27 @@ def present(v) -> bool:
 
 
 def main() -> None:
-    graph = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data" / "graph"
+    ap = argparse.ArgumentParser()
+    ap.add_argument("graph", nargs="?", type=Path, default=ROOT / "data" / "graph")
+    ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--prefix", default="blind")
+    ap.add_argument("--out", type=Path, default=ROOT / "eval" / "blind_questions.jsonl")
+    ap.add_argument("--exclude", type=Path, nargs="*", default=[],
+                    help="question files whose documents are not used again")
+    args = ap.parse_args()
+    graph = args.graph
     vertices = load(graph / "vertices.jsonl")
     edges = load(graph / "edges.jsonl")
     text = {d["doc_id"]: fold(d["text"]) for d in load(CORPUS)}
     used = set()
-    for path in (CORPUS.parent / "questions_public.jsonl", ROOT / "eval" / "dev_questions.jsonl"):
+    for path in (CORPUS.parent / "questions_public.jsonl", ROOT / "eval" / "dev_questions.jsonl", *args.exclude):
         for q in load(path):
             used |= set(q.get("gold_doc_ids") or [])
-    rng = random.Random(SEED)
+    rng = random.Random(args.seed)
     out: list[dict] = []
 
     def add(question: str, status: str, style: str, gold: list[str], facts: list[str] | None, kind: str) -> None:
-        row = {"qid": f"blind-{len(out) + 1:03d}", "question": question, "status": status,
+        row = {"qid": f"{args.prefix}-{len(out) + 1:03d}", "question": question, "status": status,
                "answer": None if status == "not_in_corpus" else "; ".join(facts or []),
                "style": style, "gold_doc_ids": gold, "source": f"generated:{kind}"}
         if facts:
@@ -167,7 +184,7 @@ def main() -> None:
         add(q.format(n=name(e), y=y, s=e["season"]), "not_in_corpus", "not_in_corpus", gold[:3], None,
             "missing_edition")
 
-    path = ROOT / "eval" / "blind_questions.jsonl"
+    path = args.out.resolve()
     with path.open("w", encoding="utf-8", newline="\n") as f:
         for row in out:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")

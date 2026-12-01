@@ -252,8 +252,8 @@ class Agent:
         return "\n\n".join(parts)
 
     def _status_check(self, question: str, final: dict, rounds: list[str], trace: Trace) -> dict:
-        """One small model call on whether the answer gives what was asked, run only when
-        the evidence marked a fact not established or unconfirmed (agent/verify.py)."""
+        """One small model call on whether the answer gives what was asked, run on every
+        answered or partial draft (agent/verify.py)."""
         facts = verify.open_facts(rounds)
         # The open facts trigger the check but are not shown to it: an unrelated
         # open fact of the same event made it doubt an established answer.
