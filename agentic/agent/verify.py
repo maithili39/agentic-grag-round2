@@ -37,18 +37,21 @@ import re
 OPEN_FACT = re.compile(r"NOT ESTABLISHED|UNCONFIRMED")
 VERDICTS = ("value", "yes_no", "part", "none")
 MAX_FACT_LINES = 12
+MAX_TOKENS = 2000
 
-PROMPT = """You check the status of a draft answer before it is returned. Judge only what the draft itself says it can and cannot give for the question; take its facts as true.
+PROMPT = """You check the status of a draft answer before it is returned. Judge only what the draft itself (answer and explanation) says it can and cannot give for the question, and how it got it; take its facts as true.
 
 Question: {question}
 
 Draft answer (status {status}): {answer}
 
+Its explanation: {explanation}
+
 What does the draft do for the question?
 - "value": it states the specific thing the question asks for (a name, number, time, place, list or reason) as established
 - "yes_no": the question asks whether a source or record proves, establishes or supersedes something, and the draft gives a definite yes or no (for example "No: the blog does not supersede the jury's result")
 - "part": the question asks for several things; the draft states some of them as established and itself says others are not recorded or not established. Do not judge from your own knowledge whether a list or answer is complete: a draft that names no missing part is "value"
-- "none": the draft says the specific thing asked for is not recorded, not established or not verified (for example "no official duration was recorded", "the names are not given", "the corpus does not establish whether they are siblings"), possibly adding unofficial, estimated or unverified figures. A question whether something is so (not what a source shows), answered only with "the corpus does not establish it", is "none".
+- "none": the draft says the specific thing asked for is not recorded, not established or not verified (for example "no official duration was recorded", "the names are not given", "the corpus does not establish whether they are siblings"), possibly adding unofficial, estimated or unverified figures; or the draft gives only a figure it worked out itself (counted, added up or inferred from a list or table) because no document states it. A question whether something is so (not what a source shows), answered only with "the corpus does not establish it", is "none".
 
 Reply with JSON only: {{"verdict": "value" | "yes_no" | "part" | "none", "why": "<one sentence>"}}"""
 
