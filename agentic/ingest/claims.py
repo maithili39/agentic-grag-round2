@@ -31,7 +31,7 @@ from agentic.ingest.evidence import NOT_ESTABLISHED, PERSON_LEVEL, norm_value
 from agentic.text import fold
 
 CACHE = Path(__file__).with_name("claims_cache.jsonl")
-PROMPT_VERSION = "claims-v2"
+PROMPT_VERSION = "claims-v3"
 ATTRIBUTES = ("result_place", "medal_count", "venue", "scheduled_start", "actual_start", "competitors",
               "registered_entries", "nations", "badges", "incident_duration", "incident_occurred", "timing",
               "eligibility", "nationality", "result_credited_to", "relationship", "other")
@@ -61,7 +61,7 @@ attribute, one of:
   badges              how many accreditation badges were scanned (value: a number)
   incident_duration   how long an incident lasted (subject: the incident, e.g. "equipment pause"; value: minutes as a number)
   incident_occurred   whether an incident happened (subject: the incident; value: yes | no)
-  timing              a recorded time (subject: the athlete and what is timed, e.g. "Caleb Tolliver 9,000 m split"; value: the time)
+  timing              a recorded time (subject: the athlete and what is timed, e.g. "<athlete> 9,000 m split"; value: the time)
   eligibility         an athlete's permission to compete (subject: the athlete; value: cleared | barred | under review)
   nationality         an athlete's sporting nationality (subject: the athlete; value: IOC code)
   result_credited_to  the nation an athlete's result counts for (subject: the athlete; value: IOC code)
@@ -101,8 +101,8 @@ MAX_GAP_CHARS = 300    # pieces lie close together, as the parts of one list do
 def quote_in_record(quote: str, record: str) -> bool:
     """Whether the quote is the record's own words: one exact passage, or up to
     MAX_QUOTE_PIECES exact passages in the record's order with short gaps, which
-    is how one item of a list is quoted ("Displayed order: 3 Aurélien Bouchardy"
-    from "Displayed order: 1 ..., 2 ..., 3 Aurélien Bouchardy"). Each piece is the
+    is how one item of a list is quoted ("Displayed order: 3 <name>" from
+    "Displayed order: 1 ..., 2 ..., 3 <name>"). Each piece is the
     longest prefix of the rest of the quote found after the previous piece."""
     q, r = _norm_space(quote), _norm_space(record)
     if not q:

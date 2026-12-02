@@ -1,8 +1,7 @@
 """Resolving claims that disagree: which one the evidence supports, and why the others differ.
 
 Claims (agentic/ingest/claims.py) are grouped by fact: the same event, the same
-attribute and the same subject ("men's 100 metres / result_place / Aurélien
-Bouchardy"). In each group:
+attribute and the same subject ("men's 100 metres / result_place / <athlete>"). In each group:
 
     accepted    the claim of highest tier; among equals, the one effective last.
                 If it says the fact is not established ("no official duration

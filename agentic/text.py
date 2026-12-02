@@ -1,7 +1,7 @@
 """Text normalisation shared by ingestion, the GSQL parameters and the tools.
 
 Everything that compares a question's wording with a stored value goes through
-these functions, on both sides. If the loader folded "Bjørndalen" one way and the
+these functions, on both sides. If the loader folded a name with "ø" one way and the
 tool folded the question another way, a lookup would miss for a reason nobody
 could see in the trace, so there is exactly one definition of each.
 
@@ -20,8 +20,8 @@ import re
 import unicodedata
 from functools import lru_cache
 
-# Letters NFKD does not decompose. "Bjørndalen" must fold to "bjorndalen" so a
-# question typed without the slashed o still reaches the athlete.
+# Letters NFKD does not decompose: "ø" must fold to "o" so a question typed
+# without the slashed o still reaches the athlete.
 _SPECIAL = str.maketrans({
     "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "ß": "ss", "đ": "d", "Đ": "d",
     "ł": "l", "Ł": "l", "þ": "th", "Þ": "th", "œ": "oe", "Œ": "oe", "ı": "i",

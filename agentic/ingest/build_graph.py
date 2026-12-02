@@ -55,8 +55,9 @@ PERSON_KINDS = {"officeholder", "person", "writer", "scientist"}
 def person_words(title_name: str, infobox_name: str | None) -> str:
     """Whole-word key for a person under both names their article uses.
 
-    Articles are keyed by title ("James G. Martin", which is how other articles
-    link to him) but the infobox may use another form ("James Martin"); a lookup
+    Articles are keyed by title (with a middle initial, which is how other
+    articles link to the person) but the infobox may use another form (without
+    it); a lookup
     by either must reach the same vertex.
     """
     combined = list(words(title_name))
