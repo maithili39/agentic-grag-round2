@@ -4,7 +4,7 @@
   "vertices": {
     "Athlete": 9139,
     "Chunk": 22690,
-    "Claim": 218,
+    "Claim": 209,
     "Doc": 3530,
     "Event": 2727,
     "EventSeries": 634,
@@ -17,13 +17,13 @@
     "Sport": 48,
     "Venue": 403
   },
-  "vertices_total": 43121,
+  "vertices_total": 43112,
   "edges": {
     "ABOUT": 43,
-    "ASSERTS": 218,
+    "ASSERTS": 209,
     "AT_GAMES": 2727,
-    "CLAIM_OF": 225,
-    "CONFIRMS": 48,
+    "CLAIM_OF": 213,
+    "CONFIRMS": 39,
     "DESCRIBES": 3464,
     "DIRECTED_BY": 555,
     "HAS_CHUNK": 22690,
@@ -35,13 +35,13 @@
     "MENTIONS": 41,
     "NEXT_EDITION": 21,
     "PLACED": 1337,
-    "REPEATS": 4,
+    "REPEATS": 5,
     "STARRING": 3070,
-    "SUPERSEDES": 23,
+    "SUPERSEDES": 24,
     "TERM_PREDECESSOR": 223,
     "TERM_SUCCESSOR": 223,
     "WON_BY_NATION": 8485
   },
-  "edges_total": 62796,
+  "edges_total": 62768,
   "note": "edge counts are for the forward edge types; each also has a reverse edge rev_<NAME>"
 }
