@@ -15,6 +15,13 @@ judges ask questions nobody has seen. Two parts:
   questions, written from a reading of the documents and checked against the
   corpus (absences verified by full-text search).
 
+Kept apart from the hidden set: a question worded close to a hidden question
+(word overlap >= HIDDEN_OVERLAP) or about a person a hidden question names is
+left out. The 39 LA 2028 source records are few, so a question written from one
+can land near a hidden question built from the same record; such a question
+would measure the hidden set rather than generalisation. Question ids are given
+before this filter, so the ids of kept questions do not move.
+
 Deterministic: fixed seeds, sorted inputs. This file is evaluation tooling; the
 agent never reads it or its output.
 """
@@ -31,6 +38,35 @@ GRAPH = ROOT / "data" / "graph"
 DATASET = ROOT / "hackathon_dataset_round2" / "hackathon-resources-round2"
 OUT = ROOT / "eval" / "dev_questions.jsonl"
 IOC = json.loads((ROOT / "eval" / "ioc_codes.json").read_text(encoding="utf-8"))
+HIDDEN_OVERLAP = 0.5
+_COMMON = {"the", "a", "an", "of", "in", "at", "and", "to", "was", "were", "did", "does", "what", "which",
+           "who", "how", "many", "for", "on", "is", "olympics", "olympic", "summer", "winter", "games", "la"}
+_NAME = re.compile(r"\b[A-Z][\w'-]+(?: [A-Z][\w'-]+)+\b")
+_NOT_A_PERSON = re.compile(r"Olympic|Summer|Winter|Games|LA28|Los Angeles")
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", text.lower())) - _COMMON
+
+
+def _surnames(text: str) -> set[str]:
+    """Last words of the multi-word capitalised names in a question (people, mostly)."""
+    names = (re.split(r"'s\b", m)[0] for m in _NAME.findall(text))  # "Caleb Tolliver's LA 2028" -> "Caleb Tolliver"
+    return {n.split()[-1] for n in names if len(n.split()) > 1 and not _NOT_A_PERSON.search(n)}
+
+
+def near_hidden(question: str, hidden: list[str]) -> str:
+    """Why a question is too close to the hidden set ('' if it is not)."""
+    mine = _words(question)
+    for h in hidden:
+        theirs = _words(h)
+        overlap = len(mine & theirs) / max(1, len(mine | theirs))
+        if overlap >= HIDDEN_OVERLAP:
+            return f"word overlap {overlap:.2f} with a hidden question"
+        shared = {n for n in _surnames(question) if re.search(rf"\b{re.escape(n)}\b", h)}
+        if shared:
+            return f"names {sorted(shared)} as a hidden question does"
+    return ""
 
 # ── hand-written ────────────────────────────────────────────────────────────
 HANDWRITTEN = [
@@ -545,16 +581,24 @@ def main() -> None:
     for q in rows:
         bad = [d for d in q["gold_doc_ids"] if d not in corpus_ids]
         assert not bad, f"unknown doc ids {bad} in {q['question']}"
-    seen = set()
+    hidden_path = DATASET / "questions_hidden.jsonl"
+    hidden = [json.loads(line)["question"] for line in hidden_path.open(encoding="utf-8")] \
+        if hidden_path.exists() else []
+    seen, kept, dropped = set(), [], []
+    for i, q in enumerate(rows, 1):
+        assert q["question"] not in seen, q["question"]
+        seen.add(q["question"])
+        why = near_hidden(q["question"], hidden)
+        (dropped if why else kept).append((f"dev-{i:03d}", q, why))
     with OUT.open("w", encoding="utf-8", newline="\n") as f:
-        for i, q in enumerate(rows, 1):
-            assert q["question"] not in seen, q["question"]
-            seen.add(q["question"])
-            f.write(json.dumps({"qid": f"dev-{i:03d}", **q}, ensure_ascii=False) + "\n")
+        for qid, q, _ in kept:
+            f.write(json.dumps({"qid": qid, **q}, ensure_ascii=False) + "\n")
     by_style = defaultdict(int)
-    for q in rows:
+    for _, q, _ in kept:
         by_style[q["style"]] += 1
-    print(f"wrote {len(rows)} questions to {OUT.relative_to(ROOT)}: {dict(sorted(by_style.items()))}")
+    print(f"wrote {len(kept)} questions to {OUT.relative_to(ROOT)}: {dict(sorted(by_style.items()))}")
+    for qid, q, why in dropped:
+        print(f"  left out {qid} ({why}): {q['question']}")
 
 
 if __name__ == "__main__":
