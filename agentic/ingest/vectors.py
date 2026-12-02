@@ -4,8 +4,11 @@
 
 Embeddings come from a local ONNX model (no API key, no per-call cost, the same
 numbers on every machine). They are cached on disk keyed by a hash of the exact
-text embedded, so a rebuild embeds only text it has not seen; the first build
-of the full corpus is the slow one.
+text embedded, so a rebuild embeds only text it has not seen. The vectors of the
+Round 2 corpus ship with the code (agentic/ingest/embedding_cache.npz, written by
+`--ship`), so a fresh clone embeds nothing and the build takes minutes; text
+that differs from it is embedded as usual, and a stale entry is never used,
+because its key is the hash of the text it was computed from.
 
 Writes data/vectors/chunks.jsonl and data/vectors/embeddings.npy, which
 agentic/tg/load.py loads as Chunk vertices with an `emb` vector attribute.
@@ -37,6 +40,7 @@ ENCODING = tiktoken.get_encoding("cl100k_base")
 CHUNKS_FILE = VECTOR_DIR / "chunks.jsonl"
 EMBEDDINGS_FILE = VECTOR_DIR / "embeddings.npy"
 CACHE_FILE = VECTOR_DIR / "embedding_cache.npz"
+SHIPPED_CACHE = Path(__file__).with_name("embedding_cache.npz")
 
 
 _NOTICE = re.compile(r"\[Synthetic document:[^\]]*\]\s*")
@@ -85,10 +89,27 @@ def text_hash(text: str) -> str:
 
 
 def load_cache() -> dict[str, np.ndarray]:
-    if not CACHE_FILE.exists():
-        return {}
-    data = np.load(CACHE_FILE)
-    return dict(zip(data["keys"].tolist(), data["vectors"], strict=True))
+    """The shipped vectors, then this machine's own (data/vectors) over them."""
+    cache: dict[str, np.ndarray] = {}
+    for path in (SHIPPED_CACHE, CACHE_FILE):
+        if path.exists():
+            data = np.load(path)
+            cache.update(zip(data["keys"].tolist(), data["vectors"], strict=True))
+    return cache
+
+
+def ship_cache(corpus: Path) -> None:
+    """Write the vectors this corpus needs, and only those, to SHIPPED_CACHE."""
+    with corpus.open(encoding="utf-8") as f:
+        docs = [json.loads(line) for line in f if line.strip()]
+    keys = sorted({text_hash(embed_text(c)) for doc in docs for c in chunk_document(doc)})
+    cache = load_cache()
+    missing = [k for k in keys if k not in cache]
+    if missing:
+        raise SystemExit(f"{len(missing)} chunk(s) are not embedded yet: run the build first")
+    np.savez_compressed(SHIPPED_CACHE, keys=np.array(keys),
+                        vectors=np.stack([cache[k] for k in keys]).astype(np.float32))
+    print(f"wrote {len(keys)} vectors to {SHIPPED_CACHE} ({SHIPPED_CACHE.stat().st_size / 1e6:.1f} MB)")
 
 
 def save_cache(cache: dict[str, np.ndarray]) -> None:
@@ -174,7 +195,9 @@ _MODEL = None
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "--seed":
+    if len(sys.argv) > 1 and sys.argv[1] == "--ship":
+        ship_cache(Path(sys.argv[2]) if len(sys.argv) > 2 else CORPUS)
+    elif len(sys.argv) > 1 and sys.argv[1] == "--seed":
         seed_cache(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]) if len(sys.argv) > 4 else CORPUS)
     else:
         build(Path(sys.argv[1]) if len(sys.argv) > 1 else CORPUS)
