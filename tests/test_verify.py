@@ -74,6 +74,16 @@ def test_the_agent_records_the_check_as_an_llm_step_and_applies_it():
     assert record["status"] == "not_in_corpus" and record["answer"] == "not_in_corpus"
 
 
+def test_the_check_sees_how_the_draft_got_its_figure():
+    # A figure worked out by the model itself is said in the explanation, not the answer.
+    agent, trace = _agent("none"), Trace(_FakeTG(), "q1", "run")
+    final = {"status": "answered", "answer": "25 nations took part.",
+             "explanation": "No nations figure is stated; counting the distinct NOCs in the results table gives 25."}
+    out = agent._status_check("How many nations took part?", final, [], trace)
+    assert "counting the distinct NOCs" in agent.llm.prompts[0] and "worked out itself" in agent.llm.prompts[0]
+    assert out["status"] == "not_in_corpus" and "25 nations" in out["explanation"]
+
+
 def test_a_yes_no_answer_beside_an_open_fact_keeps_its_status():
     agent, trace = _agent("yes_no"), Trace(_FakeTG(), "q1", "run")
     final = {"status": "answered", "answer": "No: the missing log entry does not prove there was no pause."}

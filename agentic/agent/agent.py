@@ -270,11 +270,14 @@ class Agent:
         # The open facts trigger the check but are not shown to it: an unrelated
         # open fact of the same event made it doubt an established answer.
         prompt = verify.PROMPT.format(question=question, status=final.get("status"),
-                                      answer=str(final.get("answer") or "")[:2500])
+                                      answer=str(final.get("answer") or "")[:2500],
+                                      explanation=str(final.get("explanation") or "")[:1000])
         ts = now_iso()
         try:
-            c = self.llm.complete([{"role": "user", "content": prompt}], json_mode=True, max_tokens=600,
-                                  reasoning_effort="low")
+            # A provider that counts thinking against max_tokens (Gemini) left 1% of
+            # verdicts empty at 600; only the tokens used are billed.
+            c = self.llm.complete([{"role": "user", "content": prompt}], json_mode=True,
+                                  max_tokens=verify.MAX_TOKENS, reasoning_effort="low")
         except Exception as exc:  # the check is a safeguard; the answer stands without it
             trace.local("status_check", time.perf_counter(), ts, note=f"skipped: {type(exc).__name__}")
             return final
