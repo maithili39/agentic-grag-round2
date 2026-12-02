@@ -26,7 +26,7 @@ else
   [ -d .venv ] || python3.12 -m venv .venv
   .venv/bin/pip install -q -r requirements.lock
 fi
-[ -f .env ] || { echo "no .env: copy .env.example to .env and fill in GROQ_API_KEY"; exit 1; }
+[ -f .env ] || { echo "no .env: copy .env.example to .env and fill in the LLM key (GEMINI_API_KEY for the submitted settings)"; exit 1; }
 
 TG_HOST_VALUE="$(grep -E '^TG_HOST=' .env | cut -d= -f2- || true)"
 if [ -z "$TG_HOST_VALUE" ] || [[ "$TG_HOST_VALUE" == *localhost* ]] || [[ "$TG_HOST_VALUE" == *127.0.0.1* ]]; then

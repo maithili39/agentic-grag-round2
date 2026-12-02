@@ -249,12 +249,16 @@ names no event, athlete or answer.
 
 ## 7. Settings
 
-One provider and model for every call of both answer files (`LLM_PROVIDER`):
-Groq `openai/gpt-oss-120b` through its own client, or a Gemini model through
-Google's OpenAI-compatible endpoint; temperature 0, fixed seed, medium reasoning
-effort. A parameter the provider refuses is dropped and recorded in the run
-manifest. Tool requests are function calls (`query_graph`); the final answer is
-labelled plain text. Tool output per call is a setting (`AGENT_EVIDENCE_CHARS`):
-12,000 characters fit Groq's free-tier request cap. The grader has its own
+One provider and model for every call of both answer files (`LLM_PROVIDER`). The
+submitted runs use Gemini `gemini-4-hydrogen` through Google's OpenAI-compatible
+endpoint, temperature 0, reasoning effort low, 8,000 output tokens (Gemini counts
+its thinking against the cap). Groq `openai/gpt-oss-120b` through its own client is
+the documented fallback. A parameter the provider refuses is dropped and recorded
+in the run manifest; Gemini refuses `seed`, so its answers are close to, not
+exactly, repeatable. How the model and settings were chosen (public and dev, three
+models; low vs medium effort; 12k vs 24k evidence) is in the README's results.
+Tool requests are function calls (`query_graph`); the final answer is labelled
+plain text. Tool output per call is a setting (`AGENT_EVIDENCE_CHARS`, 12,000
+characters). The grader has its own
 settings (`GRADER_*`, falling back to `LLM_*`) so it stays on the model it was
 calibrated with when the agent's model changes.
