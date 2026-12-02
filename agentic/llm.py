@@ -41,6 +41,9 @@ TOO_LARGE = "request_too_large"
 # Parameters a provider may not accept; dropped (and recorded) when one says so.
 OPTIONAL_PARAMS = ("seed", "parallel_tool_calls", "reasoning_effort")
 _UNSUPPORTED = re.compile(r"unsupported|not supported|unknown|unrecognized|invalid|not allowed|extra", re.I)
+# A 400 about what the model generated (a malformed tool call or JSON object), as
+# opposed to one about the request: only these are the model's mistake to retry.
+_GENERATION_FAILED = re.compile(r"tool_use_failed|json_validate_failed|failed_generation")
 
 
 def _error_classes() -> dict[str, tuple[type[BaseException], ...]]:
@@ -162,9 +165,18 @@ class LLM:
         last: Exception | None = None
         tried_without_json = False
         limited = 0
+        # A 400 that names no parameter (Gemini refuses `seed` with an empty body):
+        # each optional parameter is left out in turn, and only the one whose
+        # removal is accepted is dropped for the run.
+        probing: str = ""
+        probed: set[str] = set()
+        sent_value: Any = None
         for attempt in range(_MAX_ATTEMPTS + len(self._keys)):
             try:
                 raw = self._client.chat.completions.with_raw_response.create(**kwargs)
+                if probing:
+                    self.dropped.add(probing)
+                    probing = ""
                 self._note(raw.headers)
                 resp = raw.parse()
                 choice = resp.choices[0]
@@ -208,8 +220,10 @@ class LLM:
                     continue
                 # The provider validates a generated tool call and rejects a
                 # malformed one with a 400. That is the model's mistake, not a
-                # broken request: it is returned so the caller can ask again.
-                if rejections_ok or (tools and TOOL_CALL_FAILED in str(exc)):
+                # broken request: it is returned so the caller can ask again. Any
+                # other 400 is about the request and is raised: returned, it read
+                # as "no answer" and every question became not_in_corpus.
+                if _GENERATION_FAILED.search(str(exc)) and (rejections_ok or tools):
                     return Completion(text=f"rejected by provider: {str(exc)[:600]}",
                                       input_tokens=0, output_tokens=0,
                                       ms=round((time.perf_counter() - started) * 1000, 1),
@@ -221,6 +235,16 @@ class LLM:
                 if json_mode and not tried_without_json and "json" in str(exc).lower():
                     kwargs.pop("response_format", None)
                     tried_without_json = True
+                    last = exc
+                    continue
+                if probing:  # leaving it out did not help: send it again
+                    kwargs[probing] = sent_value
+                    probing = ""
+                untried = [q for q in OPTIONAL_PARAMS if q in kwargs and q not in probed]
+                if untried:
+                    probing = untried[0]
+                    probed.add(probing)
+                    sent_value = kwargs.pop(probing)
                     last = exc
                     continue
                 raise

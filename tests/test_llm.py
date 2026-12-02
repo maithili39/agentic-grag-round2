@@ -104,3 +104,41 @@ def test_billed_reasoning_tokens_left_out_of_completion_tokens_are_counted(env):
     llm = _llm(env, _FakeClient(total=400))
     c = llm.complete([{"role": "user", "content": "hi"}])
     assert (c.input_tokens, c.output_tokens) == (100, 300)
+
+
+class _SilentClient(_FakeClient):
+    """Refuses `refuse` with a 400 that names nothing, as Gemini does for `seed`; or,
+    with refuse=None, refuses every request; or answers with a generation failure."""
+
+    def __init__(self, refuse="seed", message="Error code: 400"):
+        super().__init__()
+        self.refuse, self.message = refuse, message
+
+    def create(self, **kwargs):
+        self.sent.append(dict(kwargs))
+        if self.refuse is None or self.refuse in kwargs:
+            request = httpx.Request("POST", "https://example.invalid/v1/chat/completions")
+            raise openai.BadRequestError(self.message, response=httpx.Response(400, request=request), body=None)
+        return SimpleNamespace(headers={}, parse=lambda: _response())
+
+
+def test_a_parameter_refused_without_a_name_is_found_by_leaving_each_out(env):
+    client = _SilentClient(refuse="seed")
+    llm = _llm(env, client)
+    tools = [{"type": "function", "function": {"name": "f", "parameters": {"type": "object"}}}]
+    c = llm.complete([{"role": "user", "content": "hi"}], tools=tools, rejections_ok=True)
+    assert c.text == "ok" and llm.dropped == {"seed"}  # only the culprit, not the others tried
+    assert "seed" not in client.sent[-1] and "parallel_tool_calls" in client.sent[-1]
+
+
+def test_a_request_the_provider_never_accepts_stops_instead_of_reading_as_no_answer(env):
+    llm = _llm(env, _SilentClient(refuse=None))
+    with pytest.raises(openai.BadRequestError):
+        llm.complete([{"role": "user", "content": "hi"}], rejections_ok=True)
+    assert llm.dropped == set()
+
+
+def test_a_malformed_generated_tool_call_is_still_returned_for_another_try(env):
+    llm = _llm(env, _SilentClient(refuse=None, message="Error code: 400 - {'code': 'tool_use_failed'}"))
+    c = llm.complete([{"role": "user", "content": "hi"}], rejections_ok=True)
+    assert c.text.startswith("rejected by provider") and c.output_tokens == 0
