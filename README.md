@@ -116,7 +116,7 @@ Requirements: Docker (for TigerGraph Community Edition) and Python 3.12 (`uv` is
 used if installed). Or a TigerGraph Cloud workspace instead of Docker.
 
 ```bash
-cp .env.example .env        # set GROQ_API_KEY; TigerGraph defaults are for the local container
+cp .env.example .env        # set GEMINI_API_KEY; TigerGraph defaults are for the local container
 ./build.sh /path/to/corpus.jsonl
 ```
 
@@ -124,23 +124,31 @@ cp .env.example .env        # set GROQ_API_KEY; TigerGraph defaults are for the 
 backend and turn on *Settings → Resources → WSL integration* for the distro. TigerGraph
 needs more memory than WSL's default (half the RAM): on an 8 GB machine, put
 `[wsl2]` / `memory=6GB` / `swap=8GB` in `%USERPROFILE%\.wslconfig`, then run `wsl --shutdown`.
-Measured on a 4-core-class laptop (i5-1235U, 6 GB to WSL), with the embedding cache present:
-`build.sh` takes about 14 minutes, most of it starting TigerGraph and installing the queries.
+Measured on a 4-core-class laptop (i5-1235U, 6 GB to WSL): `build.sh` takes about 14
+minutes, most of it starting TigerGraph and installing the queries; building the graph and
+its vectors from the corpus takes about 15 seconds of that.
 
 `build.sh` makes `.venv` match the lock exactly (`uv sync --frozen` from `uv.lock`, or
 pip from `requirements.lock`, its exported copy, when `uv` is absent), starts TigerGraph
 (`docker-compose.yml`, image `tigergraph/community:4.2.5`), builds the graph,
 embeds the chunks, applies the schema, installs the queries, loads everything,
-checks the counts and writes `submission/graph_counts.json`. The first full build
-embeds 22,720 chunks on CPU; later builds reuse the embedding cache in `data/`.
+checks the counts and writes `submission/graph_counts.json`.
+
+**The build calls no model for the Round 2 corpus.** Two steps would: the claims of the
+39 LA 2028 source records are extracted by the LLM, and the 22,690 chunks are embedded by a
+local ONNX model. Both results ship with the code, keyed by a hash of the exact text
+([claims_cache.jsonl](agentic/ingest/claims_cache.jsonl),
+[embedding_cache.npz](agentic/ingest/embedding_cache.npz)), so a fresh clone builds the
+same graph and vectors, byte for byte, offline. Only text that differs from what they hold
+is sent to the LLM or embedded.
 
 | Variable | Meaning |
 |---|---|
-| `LLM_PROVIDER` | `groq` (default) or `gemini` (Google's OpenAI-compatible endpoint); one provider and model for both runs |
+| `LLM_PROVIDER` | `gemini` (the submitted runs: `gemini-4-hydrogen` through Google's OpenAI-compatible endpoint) or `groq` (`openai/gpt-oss-120b`, the documented fallback); one provider and model for both runs |
 | `GROQ_API_KEY` / `GEMINI_API_KEY` | the provider's key (`..._KEYS`: optional extra keys, rotated on rate limits) |
-| `LLM_MODEL`, `LLM_TEMPERATURE`, `LLM_SEED`, `LLM_REASONING_EFFORT`, `LLM_MAX_OUTPUT_TOKENS` | one setting for every call; a parameter the provider refuses is dropped and recorded in the run manifest |
+| `LLM_MODEL`, `LLM_TEMPERATURE`, `LLM_SEED`, `LLM_REASONING_EFFORT`, `LLM_MAX_OUTPUT_TOKENS` | one setting for every call (submitted: temperature 0, reasoning effort `low`, 8000 output tokens, since Gemini counts its thinking against them); a parameter the provider refuses is dropped and recorded in the run manifest (Gemini refuses `seed`) |
 | `LLM_PRICE_INPUT_PER_M`, `LLM_PRICE_OUTPUT_PER_M` | list price used for `cost_usd` |
-| `AGENT_EVIDENCE_CHARS`, `AGENT_RESULT_CHARS` | tool output carried into one model call (12000 / 7000 fit Groq's free-tier request cap) |
+| `AGENT_EVIDENCE_CHARS`, `AGENT_RESULT_CHARS` | tool output carried into one model call (12000 / 7000; 24000 measured no better) |
 | `GRADER_PROVIDER`, `GRADER_MODEL`, ... | the grader's settings, each falling back to `LLM_`: it stays on the model it was calibrated with |
 | `TG_HOST`, `TG_PORT`, `TG_USERNAME`, `TG_PASSWORD`, `TG_GRAPH` | local TigerGraph |
 | `TG_SECRET` | TigerGraph Cloud: set with `TG_HOST` = workspace URL |
@@ -199,6 +207,7 @@ answers file. It resumes if interrupted.
 ```bash
 ./run.sh questions_public.jsonl submission/answers_public.jsonl --release   # refuses uncommitted code
 ./run.sh questions_hidden.jsonl submission/answers_hidden.jsonl --release
+.venv/bin/python -m agentic.tg.server_log submission/              # TigerGraph's own RESTPP log of the runs
 .venv/bin/python -m agentic.eval.judge questions_public.jsonl submission/answers_public.jsonl
 .venv/bin/python -m agentic.eval.validate submission/ --tag <tag>   # every rule of the brief
 .venv/bin/python -m agentic.eval.results submission/                # README results from metrics.json
@@ -207,6 +216,10 @@ answers file. It resumes if interrupted.
 
 - **`--release`** refuses to run with uncommitted code or on part of a set, so the
   commit a run records is the code that produced its answers.
+- **server_log** copies, from the TigerGraph container's RESTPP log, the query
+  requests made during each run to `logs/tigergraph_restpp_<set>.log`, and reports how
+  many of the client-logged calls it finds there (the same query within two seconds):
+  TigerGraph's own record beside ours.
 - **validate** checks a submission against the brief: one answer per question, every
   field filled, trace steps complete, tokens that add up, step times against latency,
   every TigerGraph step in the query log (and no stray log lines), citations that are
