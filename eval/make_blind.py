@@ -6,6 +6,14 @@
 The second form builds an open calibration set the same way, from other
 documents: it is the one to read and tune on, so this set stays sealed.
 
+Known limit of the missing_edition check: it looks for the year next to the event's
+name, so an event titled only "Men's"/"Women's" is never matched, and a later
+edition's article naming "the defending champion" is indirect evidence it misses.
+Two blind rows (blind-026, blind-029) were generated as not_in_corpus and corrected
+to answered after an audit on 2026-12-02 (each row's `audit` field gives the
+evidence): the 2026 skeleton articles name the 2022 champions. Regenerating
+writes the uncorrected rows.
+
 The committed blind set was generated with the dev set as of commit 49c6c0d
 (documents used by public or dev questions are skipped); the dev set was
 regenerated afterwards, and none of the blind questions shares a document with it.
