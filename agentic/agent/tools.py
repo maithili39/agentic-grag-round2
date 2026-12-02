@@ -725,8 +725,8 @@ class Tools:
                               {"terms": folded, "kind": kind, "min_hits": 1, "lim": 60})
         chunks = _rows(call.result, "chunks")
         note = ""
-        # A kind filter is a guess about where the answer is ("Who directed
-        # Cocoon?" is answered in a person article, not a film's). When no
+        # A kind filter is a guess about where the answer is (who directed a
+        # film may be answered in a person article, not the film's). When no
         # passage of that kind has every word, every kind is searched too.
         if kind and not any(whole_words(c) == len(folded) for c in chunks):
             call = trace.tg_query("text_search", "text_search",
