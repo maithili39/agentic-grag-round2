@@ -12,7 +12,18 @@ time.
 ./run.sh questions_hidden.jsonl answers_hidden.jsonl
 ```
 
-Results: see [Results](#results). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Design in detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Numbers: [Results](#results).
+
+## What is submitted
+
+| Item | Where |
+|---|---|
+| Architecture: documents to graph, tools, how the agent decides | [below](#architecture) |
+| Answers to the public and hidden questions | [answers_public.jsonl](submission/answers_public.jsonl), [answers_hidden.jsonl](submission/answers_hidden.jsonl) |
+| Summary of both runs | [metrics.json](submission/metrics.json) |
+| Code that produced both answer files | git tag `round2-final`; each run's commit and settings are in [run_public.json](submission/logs/run_public.json) and [run_hidden.json](submission/logs/run_hidden.json) |
+| TigerGraph query log | `submission/logs/tigergraph_query_log_*.jsonl` (ours, matching the traces) and `tigergraph_restpp_*.log` (TigerGraph's own) |
+| Vertex and edge counts | [graph_counts.json](submission/graph_counts.json) |
 
 ---
 
@@ -22,7 +33,7 @@ Results: see [Results](#results). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTU
 corpus.jsonl ──► build_graph.py ────────► typed property graph ──┐
                  (rules over each          14 vertex types,       │
                   document's structure)    22 edge types          │
-             ├──► claims.py, evidence.py ► 218 claims, resolved:  ├─► TigerGraph
+             ├──► claims.py, evidence.py ► 206 claims, resolved:  ├─► TigerGraph
              │    (source facts, cached    SUPERSEDES / REPEATS / │   (15 installed GSQL
              │     LLM extraction)         CONFIRMS edges         │    queries + vector index)
              └──► vectors.py ───────────► 22,690 chunks with ────┘
@@ -83,9 +94,9 @@ Fourteen general tools over 15 installed GSQL queries; none knows a question typ
 | `athlete_medals` | an athlete's medals and placings |
 | `games_step` | the next/previous Games, from the corpus |
 | `read_document` | a document's text, or the passages relevant to a focus |
-| `text_search` | exact words across all text |
+| `text_search` | words across all text, fused with vector similarity; when few documents hold every word, all of them are shown |
 | `semantic_search` | TigerGraph vector search |
-| `source_records` | LA 2028 source records: all records about an event or athlete, or found by words and date, oldest first |
+| `source_records` | LA 2028 source records: every record about an event, or naming an athlete with the rest about the same event, or found by words and date |
 | `evidence` | every claim about an event's facts, resolved per fact. It gives the accepted value and, for each other claim, why it differs: lower authority, superseded, published after the decision, repeats an earlier record, another population. With `as_of`, the resolution at a point in time |
 | `find_films` | films by title/director/actor with gross/budget ratios |
 | `person_info` | a person's infobox and films |
@@ -159,14 +170,13 @@ is sent to the LLM or embedded.
 ./run.sh questions_public.jsonl submission/answers_public.jsonl
 ./run.sh questions_hidden.jsonl submission/answers_hidden.jsonl
 .venv/bin/python -m agentic.eval.judge questions_public.jsonl submission/answers_public.jsonl   # public accuracy
-.venv/bin/python ask.py "Which nation won the most rowing golds at the 2024 Summer Olympics?"     # live trace
+.venv/bin/python ask.py "<a question>"     # one question, with a live trace
 ```
 
 ## Evaluation
 
 ```bash
 ./eval.sh questions_public.jsonl runs/eval/public 3     # run 3 times, grade, report
-./eval.sh eval/dev_questions.jsonl runs/eval/dev 3      # the development set
 ```
 
 - **Grader** ([agentic/eval/grade.py](agentic/eval/grade.py)) scores fact by fact, as the brief does:
@@ -174,40 +184,26 @@ is sent to the LLM or embedded.
   - For structured references, the LLM only *extracts* the answer into the reference's JSON
     shape, without seeing the reference. Code compares item by item and charges half a fact
     per wrong extra item.
-  - Free-text references are split into hand-written atomic facts that the LLM marks stated,
-    absent or contradicted. Every number in a "stated" fact must appear in the answer.
-- **Calibration**: the grader is checked against hand labels of every public answer
-  ([eval/calibration_public.jsonl](eval/calibration_public.jsonl)):
-  `python -m agentic.eval.calibrate <judge_public.jsonl>`.
-- **Blind set** ([eval/blind_questions.jsonl](eval/blind_questions.jsonl), built by
-  [eval/make_blind.py](eval/make_blind.py)): 29 questions generated from what the corpus does
-  *not* contain (11 not-in-corpus, 6 partial) with controls built the same way (12 answered),
-  each absence checked against the document's whole text. It is not an unseen test any more:
-  the rule that an unstated figure is not recorded was written after seeing which kind of
-  question failed on it, and two labels were corrected after the system disagreed with them.
-- **Dev set** ([eval/dev_questions.jsonl](eval/dev_questions.jsonl), built by
-  [eval/make_dev.py](eval/make_dev.py)): 62 questions across all ten styles.
-  - Hand-written: source conflicts, "why", partial and not-in-corpus questions, from the documents.
-  - Generated: the structured styles, from the graph, skipping ties and gaps.
-  - Failures on it and on the public 50 were studied and fixed, so scores on both are
-    optimistic for new questions. Questions close to a hidden one are left out.
-- **Model and settings**, each chosen on the public and the then 69-question dev set with the
-  same code (one run each, so a point or two is noise):
+  - Free-text references are split into hand-written atomic facts
+    ([eval/public_meta.jsonl](eval/public_meta.jsonl)) that the LLM marks stated, absent or
+    contradicted. Every number in a "stated" fact must appear in the answer.
+- **Calibration**: the grader was checked against hand labels of every public answer
+  ([eval/calibration_public.jsonl](eval/calibration_public.jsonl)).
+- **Development questions**: besides the public 50, about 120 questions we wrote or generated
+  from the corpus were used during development. They are in earlier commits, not in this
+  version. Failures on both were studied and fixed, so scores on them are optimistic for new
+  questions.
+- **Model**, chosen on the public set and a 69-question development set with the same code
+  (one run each, so a point or two is noise):
 
-  | | Public | Dev |
+  | | Public | Development |
   |---|---|---|
   | Groq `openai/gpt-oss-120b` | 90.0 | 90.8 |
   | `gemini-3.8-flash` | 90.3 | not run |
   | `gemini-3.1-pro-preview` | 93.5 | 92.3 |
   | **`gemini-4-hydrogen`** | **95.4** | **95.0** |
 
-  Reasoning effort low scored about the same as medium with a third fewer tokens; 24,000
-  characters of evidence scored about the same as 12,000 and cost more.
-- **Report** ([agentic/eval/report.py](agentic/eval/report.py)) covers:
-  - accuracy by style, and expected vs returned status;
-  - citation precision and recall, and retrieval recall (did a tool ever return the reference
-    document? Each answer lists `evidence_doc_ids`);
-  - failure tags, run-to-run stability and cost.
+  Low reasoning effort scored about the same as medium with a third fewer tokens.
 
 None of `eval/` is read by the agent.
 
@@ -253,15 +249,15 @@ From [submission/metrics.json](submission/metrics.json), generated by `python -m
 | | Public | Hidden |
 |---|---|---|
 | Questions | 50 | 50 |
-| Accuracy (public: self-graded; hidden: scored by the organisers) | 98.5% | — |
+| Accuracy (public: self-graded; hidden: scored by the organisers) | 99.6% | — |
 | Answered / partial / not in corpus | 45 / 1 / 4 | 42 / 2 / 6 |
 | Answers with a TigerGraph step | 50 | 50 |
-| Tokens per question | 9,686 | 9,913 |
-| Latency avg / p50 / p95 | 11.6 / 10.8 / 17.3 s | 9.6 / 9.0 / 12.5 s |
-| LLM calls / TigerGraph queries per question | 3.06 / 3.46 | 3.04 / 3.78 |
-| Trace steps per question | 7.66 | 8.08 |
-| Run time (sum of latencies) | 578 s | 480 s |
-| Cost | $0.9918 ($0.01984 per question) | $1.0274 ($0.02055 per question) |
+| Tokens per question | 10,176 | 9,789 |
+| Latency avg / p50 / p95 | 12.2 / 10.7 / 20.2 s | 12.0 / 11.6 / 15.5 s |
+| LLM calls / TigerGraph queries per question | 3.12 / 3.72 | 3.04 / 3.66 |
+| Trace steps per question | 8.08 | 7.94 |
+| Run time (sum of latencies) | 610 s | 599 s |
+| Cost | $1.0398 ($0.02080 per question) | $1.0202 ($0.02040 per question) |
 
 Public accuracy: Fact-by-fact grader (agentic/eval/grade.py). Status in code: a not_in_corpus reference scores 1 only if the system declined, and declining an answerable question scores 0. Structured references: the LLM (gpt-oss-120b, temperature 0) only extracts the answer into the reference's JSON shape without seeing the reference; code compares item by item. Free-text references: hand-written atomic facts (eval/public_meta.jsonl), each marked stated/absent/contradicted by the LLM, with every number in a stated fact required to appear in the answer. score = max(0, (correct - 0.5 x wrong extra items) / facts). Calibrated against hand labels in eval/calibration_public.jsonl.
 Cost at gemini-4-hydrogen list price: $1.5 / $7.5 per million input / output tokens.
@@ -279,12 +275,13 @@ Cost at gemini-4-hydrogen list price: $1.5 / $7.5 per million input / output tok
 ```
 agentic/ingest/   corpus -> graph (parse.py, build_graph.py), chunks/vectors (vectors.py),
                   claims layer (authority.py, claims.py + claims_cache.jsonl, evidence.py)
-agentic/tg/       schema.gsql, schema_claims.gsql, queries.gsql, client.py (query log), load.py, wait.py
+agentic/tg/       schema.gsql, schema_claims.gsql, queries.gsql, client.py (query log), server_log.py, load.py, wait.py
 agentic/agent/    tools.py, prompt.py, agent.py (loop + answer check), trace.py
 agentic/eval/     metrics.py (metrics.json), judge.py + grade.py (fact-by-fact grader), calibrate.py,
                   report.py, validate.py (submission vs the brief), reproduce.py, results.py
 agentic/run.py    the batch runner behind run.sh
 ask.py            one question with a live trace
-eval/             dev set and its generator, public-answer metadata, grader calibration, baselines
-docs/             ARCHITECTURE.md (design), DEMO.md (the judging-call runbook)
+eval/             the grader's data: public-answer facts, calibration labels, country codes
+docs/             ARCHITECTURE.md (the design in detail)
+submission/       the answers, metrics, logs and graph counts
 ```
