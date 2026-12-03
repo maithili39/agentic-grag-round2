@@ -133,3 +133,16 @@ def test_reproduction_compares_status_answer_citations_and_graph_calls():
     diff = compare(a, b)
     assert diff["status_same"] and not diff["answer_same"] and 0 < diff["answer_overlap"] < 1
     assert diff["citations_jaccard"] == 0.5 and not diff["graph_calls_same"]
+
+
+def test_cost_comes_from_the_prices_the_run_recorded_not_from_the_environment(submission, monkeypatch):
+    sub, _ = submission
+    for name in ("public", "hidden"):
+        path = sub / "logs" / f"run_{name}.json"
+        manifest = json.loads(path.read_text())
+        manifest["runs"][-1] |= {"model": "m", "price_input_per_m": 1000.0, "price_output_per_m": 2000.0}
+        path.write_text(json.dumps(manifest))
+    monkeypatch.setenv("LLM_PRICE_INPUT_PER_M", "9")  # another machine's settings
+    metrics = write_metrics(sub)
+    assert metrics["public"]["cost_usd_total"] == round(300 / 1e6 * 1000 + 30 / 1e6 * 2000, 4)
+    assert metrics["pricing"]["usd_per_million_input_tokens"] == 1000.0

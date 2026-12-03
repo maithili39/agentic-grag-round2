@@ -35,7 +35,7 @@ import sys
 from pathlib import Path
 
 from agentic.config import CORPUS, ROOT
-from agentic.eval.metrics import public_accuracy, summarise
+from agentic.eval.metrics import public_accuracy, run_prices, summarise
 
 STATUSES = {"answered", "partial", "not_in_corpus"}
 FIELDS = ("qid", "status", "answer", "explanation", "citations", "input_tokens", "output_tokens",
@@ -204,7 +204,7 @@ def main() -> int:
         metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
         for name, s in sets.items():
             acc = public_accuracy(args.submission, s["rows"]) if name == "public" else None
-            want = summarise(s["rows"], acc)
+            want = summarise(s["rows"], acc, run_prices(args.submission, name))
             have = metrics.get(name, {})
             problems += [f"{name}.{k}: file {have.get(k)!r}, answers give {v!r}" for k, v in want.items()
                          if have.get(k) != v]
