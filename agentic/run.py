@@ -126,6 +126,7 @@ def main() -> None:
            "git_commit": commit, "git_dirty": bool(dirty), **({"uncommitted": dirty} if dirty else {}),
            "provider": s.provider, "model": s.model, "temperature": s.temperature, "seed": s.seed,
            "reasoning_effort": s.reasoning_effort, "max_output_tokens": s.max_output_tokens,
+           "price_input_per_m": s.price_input_per_m, "price_output_per_m": s.price_output_per_m,
            "tigergraph": {"host": tg.settings.host, "graph": tg.settings.graph}}
     print(f"{run_id}: {len(todo)} question(s) to answer, {len(done)} already done", flush=True)
 

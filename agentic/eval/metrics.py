@@ -29,8 +29,20 @@ def load(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
 
 
-def summarise(rows: list[dict], accuracy: dict | None = None) -> dict:
-    model, price_in, price_out = llm_prices()
+def run_prices(out_dir: Path, name: str) -> tuple[str, float, float]:
+    """(model, USD per million input tokens, per million output tokens) the run recorded, so
+    the cost is recomputed from the submission alone; the settings' prices if it recorded none."""
+    path = out_dir / "logs" / f"run_{name}.json"
+    runs = json.loads(path.read_text(encoding="utf-8"))["runs"] if path.exists() else []
+    for run in reversed(runs):
+        if "price_input_per_m" in run:
+            return run["model"], run["price_input_per_m"], run["price_output_per_m"]
+    return llm_prices()
+
+
+def summarise(rows: list[dict], accuracy: dict | None = None,
+              prices: tuple[str, float, float] | None = None) -> dict:
+    _, price_in, price_out = prices or llm_prices()
     lat = [r["latency_ms"] for r in rows]
     tin = sum(r["input_tokens"] for r in rows)
     tout = sum(r["output_tokens"] for r in rows)
@@ -80,12 +92,14 @@ def public_accuracy(out_dir: Path, rows: list[dict]) -> dict | None:
 
 def write_metrics(out_dir: Path) -> dict:
     metrics: dict = {}
+    prices = None
     for path in sorted(out_dir.glob("answers_*.jsonl")):
         name = path.stem.replace("answers_", "")
         rows = load(path)
         acc = public_accuracy(out_dir, rows) if name == "public" else None
-        metrics[name] = summarise(rows, acc)
-    model, price_in, price_out = llm_prices()
+        prices = run_prices(out_dir, name)
+        metrics[name] = summarise(rows, acc, prices)
+    model, price_in, price_out = prices or llm_prices()
     metrics["pricing"] = {"model": model, "usd_per_million_input_tokens": price_in,
                           "usd_per_million_output_tokens": price_out}
     metrics["definitions"] = DEFINITIONS
