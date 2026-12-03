@@ -1,0 +1,30 @@
+{
+  "runs": [
+    {
+      "run_id": "hidden-20261203T044417Z-a93207",
+      "started_at": "2026-12-03T04:44:27+00:00",
+      "questions_file": "questions_hidden.jsonl",
+      "questions_sha256": "305f7d98b3ab45af885441a4062076cc7f732eb55df0f975818da7d0a4b874bc",
+      "questions": 50,
+      "release": true,
+      "git_commit": "9bb6e53c9ee0e6e016c1537f261deadf403ef4e5",
+      "git_dirty": false,
+      "provider": "gemini",
+      "model": "gemini-4-hydrogen",
+      "temperature": 0.0,
+      "seed": 2028,
+      "reasoning_effort": "low",
+      "max_output_tokens": 8000,
+      "tigergraph": {
+        "host": "http://localhost",
+        "graph": "OlympicsR2"
+      },
+      "finished_at": "2026-12-03T04:52:27+00:00",
+      "dropped_params": [
+        "seed"
+      ],
+      "evidence_chars": 12000,
+      "wall_clock_s": 479.8
+    }
+  ]
+}

@@ -1,0 +1,348 @@
+I1203 04:34:30.632754  4946 handler.cpp:812] RawRequest|,16908506.RESTPP_1_1.1796272470632.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/vocabulary|async = 0|payload_data.size() = 0|api = v2
+I1203 04:34:30.691241  4947 requestrecord.cpp:640] ReturnResult|0|59ms|GPE_1_1|16908506.RESTPP_1_1.1796272470632.N|user:|/query/OlympicsR2/vocabulary|7057
+I1203 04:34:34.811625  4948 handler.cpp:812] RawRequest|,16974042.RESTPP_1_1.1796272474811.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/repeat_medalists|async = 0|payload_data.size() = 0|api = v2
+I1203 04:34:34.871376  4949 requestrecord.cpp:640] ReturnResult|0|60ms|GPE_1_1|16974042.RESTPP_1_1.1796272474811.N|user:|/query/OlympicsR2/repeat_medalists|2111
+I1203 04:34:44.960858  4942 handler.cpp:812] RawRequest|,16777434.RESTPP_1_1.1796272484960.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/repeat_medalists|async = 0|payload_data.size() = 0|api = v2
+I1203 04:34:44.983774  4943 requestrecord.cpp:640] ReturnResult|0|23ms|GPE_1_1|16777434.RESTPP_1_1.1796272484960.N|user:|/query/OlympicsR2/repeat_medalists|826
+I1203 04:34:55.359118  4944 handler.cpp:812] RawRequest|,16842971.RESTPP_1_1.1796272495357.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:34:55.378775  4945 requestrecord.cpp:640] ReturnResult|0|21ms|GPE_1_1|16842971.RESTPP_1_1.1796272495357.N|user:|/query/OlympicsR2/find_events|6381
+I1203 04:35:05.914885  4948 handler.cpp:812] RawRequest|,16974043.RESTPP_1_1.1796272505914.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_history|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:05.952226  4949 requestrecord.cpp:640] ReturnResult|0|38ms|GPE_1_1|16974043.RESTPP_1_1.1796272505914.N|user:|/query/OlympicsR2/event_history|7914
+I1203 04:35:06.034490  4942 handler.cpp:812] RawRequest|,16777435.RESTPP_1_1.1796272506034.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:06.044067  4943 requestrecord.cpp:640] ReturnResult|0|10ms|GPE_1_1|16777435.RESTPP_1_1.1796272506034.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:35:06.051324  4944 handler.cpp:812] RawRequest|,16842972.RESTPP_1_1.1796272506051.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:06.090512  4945 requestrecord.cpp:640] ReturnResult|0|39ms|GPE_1_1|16842972.RESTPP_1_1.1796272506051.N|user:|/query/OlympicsR2/event_claims|331
+I1203 04:35:16.166082  4946 handler.cpp:812] RawRequest|,16908508.RESTPP_1_1.1796272516165.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_films|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:16.266412  4947 requestrecord.cpp:640] ReturnResult|0|101ms|GPE_1_1|16908508.RESTPP_1_1.1796272516165.N|user:|/query/OlympicsR2/find_films|1332
+I1203 04:35:16.274598  4948 handler.cpp:812] RawRequest|,16974044.RESTPP_1_1.1796272516274.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/person_info|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:16.340379  4949 requestrecord.cpp:640] ReturnResult|0|66ms|GPE_1_1|16974044.RESTPP_1_1.1796272516274.N|user:|/query/OlympicsR2/person_info|526
+I1203 04:35:24.473796  4942 handler.cpp:812] RawRequest|,16777436.RESTPP_1_1.1796272524473.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/medal_table|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:24.526036  4943 requestrecord.cpp:640] ReturnResult|0|53ms|GPE_1_1|16777436.RESTPP_1_1.1796272524473.N|user:|/query/OlympicsR2/medal_table|5028
+I1203 04:35:35.497464  4944 handler.cpp:812] RawRequest|,16842973.RESTPP_1_1.1796272535497.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/medal_table|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:35.531519  4945 requestrecord.cpp:640] ReturnResult|0|34ms|GPE_1_1|16842973.RESTPP_1_1.1796272535497.N|user:|/query/OlympicsR2/medal_table|3466
+I1203 04:35:45.524995  4946 handler.cpp:812] RawRequest|,16908509.RESTPP_1_1.1796272545524.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/medal_table|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:45.537441  4947 requestrecord.cpp:640] ReturnResult|0|13ms|GPE_1_1|16908509.RESTPP_1_1.1796272545524.N|user:|/query/OlympicsR2/medal_table|4416
+I1203 04:35:45.544817  4948 handler.cpp:812] RawRequest|,16974045.RESTPP_1_1.1796272545544.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:35:45.555657  4949 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16974045.RESTPP_1_1.1796272545544.N|user:|/query/OlympicsR2/find_events|14234
+I1203 04:35:59.986138  4942 handler.cpp:812] RawRequest|,16777437.RESTPP_1_1.1796272559985.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_history|async = 0|payload_data.size() = 0|api = v2
+I1203 04:36:00.029863  4943 requestrecord.cpp:640] ReturnResult|0|44ms|GPE_1_1|16777437.RESTPP_1_1.1796272559985.N|user:|/query/OlympicsR2/event_history|6549
+I1203 04:36:16.017505  4946 handler.cpp:812] RawRequest|,16908510.RESTPP_1_1.1796272576017.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_history|async = 0|payload_data.size() = 0|api = v2
+I1203 04:36:16.026700  4947 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16908510.RESTPP_1_1.1796272576017.N|user:|/query/OlympicsR2/event_history|5277
+I1203 04:36:26.609930  4948 handler.cpp:812] RawRequest|,16974046.RESTPP_1_1.1796272586609.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_history|async = 0|payload_data.size() = 0|api = v2
+I1203 04:36:26.620162  4949 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16974046.RESTPP_1_1.1796272586609.N|user:|/query/OlympicsR2/event_history|6184
+I1203 04:36:43.155076  4942 handler.cpp:812] RawRequest|,16777438.RESTPP_1_1.1796272603154.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_history|async = 0|payload_data.size() = 0|api = v2
+I1203 04:36:43.173609  4943 requestrecord.cpp:640] ReturnResult|0|19ms|GPE_1_1|16777438.RESTPP_1_1.1796272603154.N|user:|/query/OlympicsR2/event_history|6307
+I1203 04:36:53.893137  4944 handler.cpp:812] RawRequest|,16842975.RESTPP_1_1.1796272613892.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/athlete_medals|async = 0|payload_data.size() = 0|api = v2
+I1203 04:36:53.936115  4945 requestrecord.cpp:640] ReturnResult|0|44ms|GPE_1_1|16842975.RESTPP_1_1.1796272613892.N|user:|/query/OlympicsR2/athlete_medals|2929
+I1203 04:37:04.044560  4948 handler.cpp:812] RawRequest|,16974047.RESTPP_1_1.1796272624044.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/athlete_medals|async = 0|payload_data.size() = 0|api = v2
+I1203 04:37:04.064350  4949 requestrecord.cpp:640] ReturnResult|0|20ms|GPE_1_1|16974047.RESTPP_1_1.1796272624044.N|user:|/query/OlympicsR2/athlete_medals|1412
+I1203 04:37:21.145824  4942 handler.cpp:812] RawRequest|,16777439.RESTPP_1_1.1796272641145.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/athlete_medals|async = 0|payload_data.size() = 0|api = v2
+I1203 04:37:21.173722  4943 requestrecord.cpp:640] ReturnResult|0|28ms|GPE_1_1|16777439.RESTPP_1_1.1796272641145.N|user:|/query/OlympicsR2/athlete_medals|1297
+I1203 04:37:29.357256  4944 handler.cpp:812] RawRequest|,16842976.RESTPP_1_1.1796272649357.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/athlete_medals|async = 0|payload_data.size() = 0|api = v2
+I1203 04:37:29.407538  4945 requestrecord.cpp:640] ReturnResult|0|50ms|GPE_1_1|16842976.RESTPP_1_1.1796272649357.N|user:|/query/OlympicsR2/athlete_medals|1900
+I1203 04:37:43.134447  4946 handler.cpp:812] RawRequest|,16908512.RESTPP_1_1.1796272663133.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_films|async = 0|payload_data.size() = 0|api = v2
+I1203 04:37:43.203708  4947 requestrecord.cpp:640] ReturnResult|0|70ms|GPE_1_1|16908512.RESTPP_1_1.1796272663133.N|user:|/query/OlympicsR2/find_films|1769
+I1203 04:37:51.559587  4948 handler.cpp:812] RawRequest|,16974048.RESTPP_1_1.1796272671558.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/office_terms|async = 0|payload_data.size() = 0|api = v2
+I1203 04:37:51.651988  4949 requestrecord.cpp:640] ReturnResult|0|93ms|GPE_1_1|16974048.RESTPP_1_1.1796272671558.N|user:|/query/OlympicsR2/office_terms|2580
+I1203 04:37:59.824515  4942 handler.cpp:812] RawRequest|,16777440.RESTPP_1_1.1796272679824.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/office_terms|async = 0|payload_data.size() = 0|api = v2
+I1203 04:37:59.842593  4943 requestrecord.cpp:640] ReturnResult|0|18ms|GPE_1_1|16777440.RESTPP_1_1.1796272679824.N|user:|/query/OlympicsR2/office_terms|2320
+I1203 04:37:59.850275  4944 handler.cpp:812] RawRequest|,16842977.RESTPP_1_1.1796272679849.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/person_info|async = 0|payload_data.size() = 0|api = v2
+I1203 04:37:59.914867  4945 requestrecord.cpp:640] ReturnResult|0|65ms|GPE_1_1|16842977.RESTPP_1_1.1796272679849.N|user:|/query/OlympicsR2/person_info|1082
+I1203 04:38:12.352190  4948 handler.cpp:812] RawRequest|,16974049.RESTPP_1_1.1796272692351.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:12.372731  4949 requestrecord.cpp:640] ReturnResult|0|21ms|GPE_1_1|16974049.RESTPP_1_1.1796272692351.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:38:12.380008  4942 handler.cpp:812] RawRequest|,16777441.RESTPP_1_1.1796272692379.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:12.392966  4943 requestrecord.cpp:640] ReturnResult|0|13ms|GPE_1_1|16777441.RESTPP_1_1.1796272692379.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:38:12.399977  4944 handler.cpp:812] RawRequest|,16842978.RESTPP_1_1.1796272692399.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:12.412686  4945 requestrecord.cpp:640] ReturnResult|0|13ms|GPE_1_1|16842978.RESTPP_1_1.1796272692399.N|user:|/query/OlympicsR2/doc_chunks|2492
+I1203 04:38:12.421532  4946 handler.cpp:812] RawRequest|,16908514.RESTPP_1_1.1796272692421.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:12.427706  4947 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16908514.RESTPP_1_1.1796272692421.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:38:12.436699  4948 handler.cpp:812] RawRequest|,16974050.RESTPP_1_1.1796272692436.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:12.468006  4949 requestrecord.cpp:640] ReturnResult|0|32ms|GPE_1_1|16974050.RESTPP_1_1.1796272692436.N|user:|/query/OlympicsR2/sources|111
+I1203 04:38:12.475040  4942 handler.cpp:812] RawRequest|,16777442.RESTPP_1_1.1796272692474.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:12.483088  4943 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16777442.RESTPP_1_1.1796272692474.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:38:12.491050  4944 handler.cpp:812] RawRequest|,16842979.RESTPP_1_1.1796272692490.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:12.516588  4945 requestrecord.cpp:640] ReturnResult|0|26ms|GPE_1_1|16842979.RESTPP_1_1.1796272692490.N|user:|/query/OlympicsR2/event_claims|330
+I1203 04:38:25.278861  4946 handler.cpp:812] RawRequest|,16908515.RESTPP_1_1.1796272705278.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:25.290625  4947 requestrecord.cpp:640] ReturnResult|0|12ms|GPE_1_1|16908515.RESTPP_1_1.1796272705278.N|user:|/query/OlympicsR2/find_events|905
+I1203 04:38:25.300333  4948 handler.cpp:812] RawRequest|,16974051.RESTPP_1_1.1796272705300.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:25.308960  4949 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16974051.RESTPP_1_1.1796272705300.N|user:|/query/OlympicsR2/doc_chunks|1872
+I1203 04:38:25.320302  4942 handler.cpp:812] RawRequest|,16777443.RESTPP_1_1.1796272705320.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:25.329785  4943 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16777443.RESTPP_1_1.1796272705320.N|user:|/query/OlympicsR2/find_events|905
+I1203 04:38:25.336462  4944 handler.cpp:812] RawRequest|,16842980.RESTPP_1_1.1796272705336.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:25.344204  4945 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16842980.RESTPP_1_1.1796272705336.N|user:|/query/OlympicsR2/sources|111
+I1203 04:38:25.352627  4946 handler.cpp:812] RawRequest|,16908516.RESTPP_1_1.1796272705352.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:25.358417  4947 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16908516.RESTPP_1_1.1796272705352.N|user:|/query/OlympicsR2/find_events|905
+I1203 04:38:25.365171  4948 handler.cpp:812] RawRequest|,16974052.RESTPP_1_1.1796272705365.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:25.369648  4949 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16974052.RESTPP_1_1.1796272705365.N|user:|/query/OlympicsR2/event_claims|321
+I1203 04:38:32.843178  4942 handler.cpp:812] RawRequest|,16777444.RESTPP_1_1.1796272712842.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/text_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:32.965415  4943 requestrecord.cpp:640] ReturnResult|0|123ms|GPE_1_1|16777444.RESTPP_1_1.1796272712842.N|user:|/query/OlympicsR2/text_search|83572
+I1203 04:38:41.189916  4944 handler.cpp:812] RawRequest|,16842981.RESTPP_1_1.1796272721187.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/vector_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:41.286134  4945 requestrecord.cpp:640] ReturnResult|0|99ms|GPE_1_1|16842981.RESTPP_1_1.1796272721187.N|user:|/query/OlympicsR2/vector_search|14694
+I1203 04:38:41.296216  4946 handler.cpp:812] RawRequest|,16908517.RESTPP_1_1.1796272721295.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/athlete_medals|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:41.330832  4947 requestrecord.cpp:640] ReturnResult|0|35ms|GPE_1_1|16908517.RESTPP_1_1.1796272721295.N|user:|/query/OlympicsR2/athlete_medals|1191
+I1203 04:38:49.448613  4948 handler.cpp:812] RawRequest|,16974053.RESTPP_1_1.1796272729448.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:49.456591  4949 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16974053.RESTPP_1_1.1796272729448.N|user:|/query/OlympicsR2/find_events|2026
+I1203 04:38:49.467599  4942 handler.cpp:812] RawRequest|,16777445.RESTPP_1_1.1796272729467.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:38:49.474471  4943 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16777445.RESTPP_1_1.1796272729467.N|user:|/query/OlympicsR2/doc_chunks|19967
+I1203 04:39:02.005373  4946 handler.cpp:812] RawRequest|,16908518.RESTPP_1_1.1796272742005.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:02.014793  4947 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16908518.RESTPP_1_1.1796272742005.N|user:|/query/OlympicsR2/find_events|2026
+I1203 04:39:02.021996  4948 handler.cpp:812] RawRequest|,16974054.RESTPP_1_1.1796272742021.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:02.032183  4949 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16974054.RESTPP_1_1.1796272742021.N|user:|/query/OlympicsR2/doc_chunks|19967
+I1203 04:39:02.051712  4942 handler.cpp:812] RawRequest|,16777446.RESTPP_1_1.1796272742051.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:02.062131  4943 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16777446.RESTPP_1_1.1796272742051.N|user:|/query/OlympicsR2/find_events|4844
+I1203 04:39:10.927454  4944 handler.cpp:812] RawRequest|,16842983.RESTPP_1_1.1796272750927.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:10.947811  4945 requestrecord.cpp:640] ReturnResult|0|20ms|GPE_1_1|16842983.RESTPP_1_1.1796272750927.N|user:|/query/OlympicsR2/find_events|14513
+I1203 04:39:19.376717  4946 handler.cpp:812] RawRequest|,16908519.RESTPP_1_1.1796272759376.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:19.396181  4947 requestrecord.cpp:640] ReturnResult|0|20ms|GPE_1_1|16908519.RESTPP_1_1.1796272759376.N|user:|/query/OlympicsR2/find_events|13287
+I1203 04:39:32.241343  4948 handler.cpp:812] RawRequest|,16974055.RESTPP_1_1.1796272772241.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:32.263561  4949 requestrecord.cpp:640] ReturnResult|0|22ms|GPE_1_1|16974055.RESTPP_1_1.1796272772241.N|user:|/query/OlympicsR2/find_events|11779
+I1203 04:39:39.964924  4942 handler.cpp:812] RawRequest|,16777447.RESTPP_1_1.1796272779964.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:39.978636  4943 requestrecord.cpp:640] ReturnResult|0|14ms|GPE_1_1|16777447.RESTPP_1_1.1796272779964.N|user:|/query/OlympicsR2/find_events|204
+I1203 04:39:39.987396  4944 handler.cpp:812] RawRequest|,16842984.RESTPP_1_1.1796272779986.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:40.018343  4945 requestrecord.cpp:640] ReturnResult|0|32ms|GPE_1_1|16842984.RESTPP_1_1.1796272779986.N|user:|/query/OlympicsR2/find_events|16147
+I1203 04:39:40.026229  4946 handler.cpp:812] RawRequest|,16908520.RESTPP_1_1.1796272780025.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:40.031630  4947 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16908520.RESTPP_1_1.1796272780025.N|user:|/query/OlympicsR2/find_events|204
+I1203 04:39:40.039122  4948 handler.cpp:812] RawRequest|,16974056.RESTPP_1_1.1796272780039.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:40.046022  4949 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16974056.RESTPP_1_1.1796272780039.N|user:|/query/OlympicsR2/find_events|204
+I1203 04:39:43.063210  4942 handler.cpp:812] RawRequest|,16777448.RESTPP_1_1.1796272783062.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/text_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:43.173317  4943 requestrecord.cpp:640] ReturnResult|0|111ms|GPE_1_1|16777448.RESTPP_1_1.1796272783062.N|user:|/query/OlympicsR2/text_search|96268
+I1203 04:39:43.305663  4944 handler.cpp:812] RawRequest|,16842985.RESTPP_1_1.1796272783305.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/vector_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:43.336028  4945 requestrecord.cpp:640] ReturnResult|0|31ms|GPE_1_1|16842985.RESTPP_1_1.1796272783305.N|user:|/query/OlympicsR2/vector_search|7549
+I1203 04:39:43.346304  4946 handler.cpp:812] RawRequest|,16908521.RESTPP_1_1.1796272783345.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:43.378667  4947 requestrecord.cpp:640] ReturnResult|0|33ms|GPE_1_1|16908521.RESTPP_1_1.1796272783345.N|user:|/query/OlympicsR2/sources|111
+I1203 04:39:50.286820  4948 handler.cpp:812] RawRequest|,16974057.RESTPP_1_1.1796272790286.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_history|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:50.321738  4949 requestrecord.cpp:640] ReturnResult|0|35ms|GPE_1_1|16974057.RESTPP_1_1.1796272790286.N|user:|/query/OlympicsR2/event_history|2483
+I1203 04:39:50.328197  4942 handler.cpp:812] RawRequest|,16777449.RESTPP_1_1.1796272790328.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_history|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:50.335752  4943 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16777449.RESTPP_1_1.1796272790328.N|user:|/query/OlympicsR2/event_history|3882
+I1203 04:39:53.211566  4944 handler.cpp:812] RawRequest|,16842986.RESTPP_1_1.1796272793211.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:39:53.218647  4945 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16842986.RESTPP_1_1.1796272793211.N|user:|/query/OlympicsR2/find_events|3903
+I1203 04:40:01.930435  4948 handler.cpp:812] RawRequest|,16974058.RESTPP_1_1.1796272801930.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_films|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:01.979601  4949 requestrecord.cpp:640] ReturnResult|0|49ms|GPE_1_1|16974058.RESTPP_1_1.1796272801930.N|user:|/query/OlympicsR2/find_films|109
+I1203 04:40:04.842010  4942 handler.cpp:812] RawRequest|,16777450.RESTPP_1_1.1796272804841.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/text_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:04.883119  4943 requestrecord.cpp:640] ReturnResult|0|42ms|GPE_1_1|16777450.RESTPP_1_1.1796272804841.N|user:|/query/OlympicsR2/text_search|18322
+I1203 04:40:04.907401  4944 handler.cpp:812] RawRequest|,16842987.RESTPP_1_1.1796272804906.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/vector_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:04.943288  4945 requestrecord.cpp:640] ReturnResult|0|37ms|GPE_1_1|16842987.RESTPP_1_1.1796272804906.N|user:|/query/OlympicsR2/vector_search|9801
+I1203 04:40:13.110463  4946 handler.cpp:812] RawRequest|,16908523.RESTPP_1_1.1796272813110.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_films|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:13.126784  4947 requestrecord.cpp:640] ReturnResult|0|16ms|GPE_1_1|16908523.RESTPP_1_1.1796272813110.N|user:|/query/OlympicsR2/find_films|109
+I1203 04:40:17.972258  4948 handler.cpp:812] RawRequest|,16974059.RESTPP_1_1.1796272817958.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/text_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:18.508078  4949 requestrecord.cpp:640] ReturnResult|0|549ms|GPE_1_1|16974059.RESTPP_1_1.1796272817958.N|user:|/query/OlympicsR2/text_search|107303
+I1203 04:40:21.482961  4942 handler.cpp:812] RawRequest|,16777451.RESTPP_1_1.1796272821466.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/vector_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:21.710934  4943 requestrecord.cpp:640] ReturnResult|0|244ms|GPE_1_1|16777451.RESTPP_1_1.1796272821466.N|user:|/query/OlympicsR2/vector_search|13011
+I1203 04:40:35.826642  4944 handler.cpp:812] RawRequest|,16842988.RESTPP_1_1.1796272835825.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/repeat_medalists|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:35.978623  4945 requestrecord.cpp:640] ReturnResult|0|153ms|GPE_1_1|16842988.RESTPP_1_1.1796272835825.N|user:|/query/OlympicsR2/repeat_medalists|1298
+I1203 04:40:44.189487  4946 handler.cpp:812] RawRequest|,16908524.RESTPP_1_1.1796272844188.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/medal_table|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:44.244825  4947 requestrecord.cpp:640] ReturnResult|0|56ms|GPE_1_1|16908524.RESTPP_1_1.1796272844188.N|user:|/query/OlympicsR2/medal_table|3852
+I1203 04:40:51.765628  4948 handler.cpp:812] RawRequest|,16974060.RESTPP_1_1.1796272851765.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/athlete_medals|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:51.810721  4949 requestrecord.cpp:640] ReturnResult|0|45ms|GPE_1_1|16974060.RESTPP_1_1.1796272851765.N|user:|/query/OlympicsR2/athlete_medals|1753
+I1203 04:40:51.817780  4942 handler.cpp:812] RawRequest|,16777452.RESTPP_1_1.1796272851817.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/athlete_medals|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:51.837219  4943 requestrecord.cpp:640] ReturnResult|0|20ms|GPE_1_1|16777452.RESTPP_1_1.1796272851817.N|user:|/query/OlympicsR2/athlete_medals|1753
+I1203 04:40:51.845607  4944 handler.cpp:812] RawRequest|,16842989.RESTPP_1_1.1796272851845.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:40:51.888630  4945 requestrecord.cpp:640] ReturnResult|0|43ms|GPE_1_1|16842989.RESTPP_1_1.1796272851845.N|user:|/query/OlympicsR2/sources|111
+I1203 04:41:04.848685  4948 handler.cpp:812] RawRequest|,16974061.RESTPP_1_1.1796272864847.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:04.876328  4949 requestrecord.cpp:640] ReturnResult|0|29ms|GPE_1_1|16974061.RESTPP_1_1.1796272864847.N|user:|/query/OlympicsR2/find_events|30781
+I1203 04:41:12.662438  4942 handler.cpp:812] RawRequest|,16777453.RESTPP_1_1.1796272872661.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:12.670517  4943 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16777453.RESTPP_1_1.1796272872661.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:41:12.677660  4944 handler.cpp:812] RawRequest|,16842990.RESTPP_1_1.1796272872677.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:12.688225  4945 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16842990.RESTPP_1_1.1796272872677.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:41:12.694700  4946 handler.cpp:812] RawRequest|,16908526.RESTPP_1_1.1796272872694.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:12.721575  4947 requestrecord.cpp:640] ReturnResult|0|27ms|GPE_1_1|16908526.RESTPP_1_1.1796272872694.N|user:|/query/OlympicsR2/event_claims|331
+I1203 04:41:12.726670  4948 handler.cpp:812] RawRequest|,16974062.RESTPP_1_1.1796272872726.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:12.733861  4949 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16974062.RESTPP_1_1.1796272872726.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:41:12.741389  4942 handler.cpp:812] RawRequest|,16777454.RESTPP_1_1.1796272872741.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:12.746728  4943 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16777454.RESTPP_1_1.1796272872741.N|user:|/query/OlympicsR2/sources|111
+I1203 04:41:12.752665  4944 handler.cpp:812] RawRequest|,16842991.RESTPP_1_1.1796272872752.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:12.757513  4945 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16842991.RESTPP_1_1.1796272872752.N|user:|/query/OlympicsR2/find_events|938
+I1203 04:41:12.765744  4946 handler.cpp:812] RawRequest|,16908527.RESTPP_1_1.1796272872765.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:12.777951  4947 requestrecord.cpp:640] ReturnResult|0|12ms|GPE_1_1|16908527.RESTPP_1_1.1796272872765.N|user:|/query/OlympicsR2/doc_chunks|2212
+I1203 04:41:22.419314  4948 handler.cpp:812] RawRequest|,16974063.RESTPP_1_1.1796272882418.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/games_step|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:22.461372  4949 requestrecord.cpp:640] ReturnResult|0|43ms|GPE_1_1|16974063.RESTPP_1_1.1796272882418.N|user:|/query/OlympicsR2/games_step|1175
+I1203 04:41:22.467401  4942 handler.cpp:812] RawRequest|,16777455.RESTPP_1_1.1796272882467.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:22.472566  4943 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16777455.RESTPP_1_1.1796272882467.N|user:|/query/OlympicsR2/find_events|904
+I1203 04:41:24.472759  4944 handler.cpp:812] RawRequest|,16842992.RESTPP_1_1.1796272884472.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:24.480473  4945 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16842992.RESTPP_1_1.1796272884472.N|user:|/query/OlympicsR2/sources|111
+I1203 04:41:24.488464  4946 handler.cpp:812] RawRequest|,16908528.RESTPP_1_1.1796272884488.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:24.494549  4947 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16908528.RESTPP_1_1.1796272884488.N|user:|/query/OlympicsR2/event_claims|325
+I1203 04:41:30.758939  4948 handler.cpp:812] RawRequest|,16974064.RESTPP_1_1.1796272890758.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:30.766274  4949 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16974064.RESTPP_1_1.1796272890758.N|user:|/query/OlympicsR2/find_events|930
+I1203 04:41:38.000738  4942 handler.cpp:812] RawRequest|,16777456.RESTPP_1_1.1796272898000.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:38.007679  4943 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16777456.RESTPP_1_1.1796272898000.N|user:|/query/OlympicsR2/find_events|2219
+I1203 04:41:38.015316  4944 handler.cpp:812] RawRequest|,16842993.RESTPP_1_1.1796272898015.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:38.022550  4945 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16842993.RESTPP_1_1.1796272898015.N|user:|/query/OlympicsR2/sources|2165
+I1203 04:41:38.028798  4946 handler.cpp:812] RawRequest|,16908529.RESTPP_1_1.1796272898028.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:38.042135  4947 requestrecord.cpp:640] ReturnResult|0|14ms|GPE_1_1|16908529.RESTPP_1_1.1796272898028.N|user:|/query/OlympicsR2/event_claims|13851
+I1203 04:41:38.064566  4948 handler.cpp:812] RawRequest|,16974065.RESTPP_1_1.1796272898064.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:38.068759  4949 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16974065.RESTPP_1_1.1796272898064.N|user:|/query/OlympicsR2/find_events|2219
+I1203 04:41:38.073910  4942 handler.cpp:812] RawRequest|,16777457.RESTPP_1_1.1796272898073.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:38.082898  4943 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16777457.RESTPP_1_1.1796272898073.N|user:|/query/OlympicsR2/event_claims|13851
+I1203 04:41:38.089378  4944 handler.cpp:812] RawRequest|,16842994.RESTPP_1_1.1796272898089.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:38.095880  4945 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16842994.RESTPP_1_1.1796272898089.N|user:|/query/OlympicsR2/find_events|2219
+I1203 04:41:38.101624  4946 handler.cpp:812] RawRequest|,16908530.RESTPP_1_1.1796272898101.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:38.106712  4947 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16908530.RESTPP_1_1.1796272898101.N|user:|/query/OlympicsR2/doc_chunks|3424
+I1203 04:41:38.113965  4948 handler.cpp:812] RawRequest|,16974066.RESTPP_1_1.1796272898113.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:38.126201  4949 requestrecord.cpp:640] ReturnResult|0|13ms|GPE_1_1|16974066.RESTPP_1_1.1796272898113.N|user:|/query/OlympicsR2/event_claims|13851
+I1203 04:41:51.057545  4942 handler.cpp:812] RawRequest|,16777458.RESTPP_1_1.1796272911057.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:51.068543  4943 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16777458.RESTPP_1_1.1796272911057.N|user:|/query/OlympicsR2/find_events|2219
+I1203 04:41:51.085047  4944 handler.cpp:812] RawRequest|,16842995.RESTPP_1_1.1796272911085.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:51.095075  4945 requestrecord.cpp:640] ReturnResult|0|10ms|GPE_1_1|16842995.RESTPP_1_1.1796272911085.N|user:|/query/OlympicsR2/event_claims|13851
+I1203 04:41:51.102792  4946 handler.cpp:812] RawRequest|,16908531.RESTPP_1_1.1796272911102.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:51.107774  4947 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16908531.RESTPP_1_1.1796272911102.N|user:|/query/OlympicsR2/find_events|2219
+I1203 04:41:51.116032  4948 handler.cpp:812] RawRequest|,16974067.RESTPP_1_1.1796272911115.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:51.120231  4949 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16974067.RESTPP_1_1.1796272911115.N|user:|/query/OlympicsR2/sources|2165
+I1203 04:41:51.130136  4942 handler.cpp:812] RawRequest|,16777459.RESTPP_1_1.1796272911130.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:51.139539  4943 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16777459.RESTPP_1_1.1796272911130.N|user:|/query/OlympicsR2/event_claims|13851
+I1203 04:41:51.148792  4944 handler.cpp:812] RawRequest|,16842996.RESTPP_1_1.1796272911148.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:51.166304  4945 requestrecord.cpp:640] ReturnResult|0|18ms|GPE_1_1|16842996.RESTPP_1_1.1796272911148.N|user:|/query/OlympicsR2/find_events|2219
+I1203 04:41:51.175069  4946 handler.cpp:812] RawRequest|,16908532.RESTPP_1_1.1796272911175.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:51.181460  4947 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16908532.RESTPP_1_1.1796272911175.N|user:|/query/OlympicsR2/doc_chunks|3424
+I1203 04:41:51.190721  4948 handler.cpp:812] RawRequest|,16974068.RESTPP_1_1.1796272911190.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:41:51.199522  4949 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16974068.RESTPP_1_1.1796272911190.N|user:|/query/OlympicsR2/event_claims|13851
+I1203 04:42:10.807920  4944 handler.cpp:812] RawRequest|,16842997.RESTPP_1_1.1796272930807.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:10.842175  4945 requestrecord.cpp:640] ReturnResult|0|35ms|GPE_1_1|16842997.RESTPP_1_1.1796272930807.N|user:|/query/OlympicsR2/sources|2165
+I1203 04:42:10.849153  4946 handler.cpp:812] RawRequest|,16908533.RESTPP_1_1.1796272930849.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:10.858140  4947 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16908533.RESTPP_1_1.1796272930849.N|user:|/query/OlympicsR2/event_claims|13851
+I1203 04:42:10.864760  4948 handler.cpp:812] RawRequest|,16974069.RESTPP_1_1.1796272930864.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/text_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:10.942193  4949 requestrecord.cpp:640] ReturnResult|0|78ms|GPE_1_1|16974069.RESTPP_1_1.1796272930864.N|user:|/query/OlympicsR2/text_search|14602
+I1203 04:42:11.094338  4942 handler.cpp:812] RawRequest|,16777461.RESTPP_1_1.1796272931093.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/vector_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:11.130175  4943 requestrecord.cpp:640] ReturnResult|0|37ms|GPE_1_1|16777461.RESTPP_1_1.1796272931093.N|user:|/query/OlympicsR2/vector_search|8010
+I1203 04:42:29.339855  4944 handler.cpp:812] RawRequest|,16842998.RESTPP_1_1.1796272949339.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.371356  4945 requestrecord.cpp:640] ReturnResult|0|32ms|GPE_1_1|16842998.RESTPP_1_1.1796272949339.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:29.383376  4946 handler.cpp:812] RawRequest|,16908534.RESTPP_1_1.1796272949383.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.390828  4947 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16908534.RESTPP_1_1.1796272949383.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:29.401203  4948 handler.cpp:812] RawRequest|,16974070.RESTPP_1_1.1796272949401.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.406324  4949 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16974070.RESTPP_1_1.1796272949401.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:29.417522  4942 handler.cpp:812] RawRequest|,16777462.RESTPP_1_1.1796272949417.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.423107  4943 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16777462.RESTPP_1_1.1796272949417.N|user:|/query/OlympicsR2/sources|3400
+I1203 04:42:29.432507  4944 handler.cpp:812] RawRequest|,16842999.RESTPP_1_1.1796272949432.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.437611  4945 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16842999.RESTPP_1_1.1796272949432.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:29.449759  4946 handler.cpp:812] RawRequest|,16908535.RESTPP_1_1.1796272949449.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.454125  4947 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16908535.RESTPP_1_1.1796272949449.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:29.466730  4948 handler.cpp:812] RawRequest|,16974071.RESTPP_1_1.1796272949466.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.470718  4949 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16974071.RESTPP_1_1.1796272949466.N|user:|/query/OlympicsR2/doc_chunks|3540
+I1203 04:42:29.483713  4942 handler.cpp:812] RawRequest|,16777463.RESTPP_1_1.1796272949483.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.489511  4943 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16777463.RESTPP_1_1.1796272949483.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:29.499806  4944 handler.cpp:812] RawRequest|,16843000.RESTPP_1_1.1796272949499.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.503676  4945 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16843000.RESTPP_1_1.1796272949499.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:29.516367  4946 handler.cpp:812] RawRequest|,16908536.RESTPP_1_1.1796272949516.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:29.521736  4947 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16908536.RESTPP_1_1.1796272949516.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:39.632788  4948 handler.cpp:812] RawRequest|,16974072.RESTPP_1_1.1796272959632.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:39.644622  4949 requestrecord.cpp:640] ReturnResult|0|12ms|GPE_1_1|16974072.RESTPP_1_1.1796272959632.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:39.659314  4942 handler.cpp:812] RawRequest|,16777464.RESTPP_1_1.1796272959659.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:39.667640  4943 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16777464.RESTPP_1_1.1796272959659.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:39.680150  4944 handler.cpp:812] RawRequest|,16843001.RESTPP_1_1.1796272959680.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:39.689060  4945 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16843001.RESTPP_1_1.1796272959680.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:39.697510  4946 handler.cpp:812] RawRequest|,16908537.RESTPP_1_1.1796272959697.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:39.707649  4947 requestrecord.cpp:640] ReturnResult|0|10ms|GPE_1_1|16908537.RESTPP_1_1.1796272959697.N|user:|/query/OlympicsR2/sources|3400
+I1203 04:42:39.715435  4948 handler.cpp:812] RawRequest|,16974073.RESTPP_1_1.1796272959715.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:39.726603  4949 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16974073.RESTPP_1_1.1796272959715.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:39.736984  4942 handler.cpp:812] RawRequest|,16777465.RESTPP_1_1.1796272959736.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:39.743480  4943 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16777465.RESTPP_1_1.1796272959736.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:39.754889  4944 handler.cpp:812] RawRequest|,16843002.RESTPP_1_1.1796272959754.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:39.758427  4945 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16843002.RESTPP_1_1.1796272959754.N|user:|/query/OlympicsR2/doc_chunks|3540
+I1203 04:42:39.773758  4946 handler.cpp:812] RawRequest|,16908538.RESTPP_1_1.1796272959773.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:39.779444  4947 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16908538.RESTPP_1_1.1796272959773.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:51.674188  4948 handler.cpp:812] RawRequest|,16974074.RESTPP_1_1.1796272971673.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:51.683480  4949 requestrecord.cpp:640] ReturnResult|0|10ms|GPE_1_1|16974074.RESTPP_1_1.1796272971673.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:51.695776  4942 handler.cpp:812] RawRequest|,16777466.RESTPP_1_1.1796272971695.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:51.703389  4943 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16777466.RESTPP_1_1.1796272971695.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:51.717175  4944 handler.cpp:812] RawRequest|,16843003.RESTPP_1_1.1796272971717.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:51.727442  4945 requestrecord.cpp:640] ReturnResult|0|10ms|GPE_1_1|16843003.RESTPP_1_1.1796272971717.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:51.736558  4946 handler.cpp:812] RawRequest|,16908539.RESTPP_1_1.1796272971736.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:51.745582  4947 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16908539.RESTPP_1_1.1796272971736.N|user:|/query/OlympicsR2/sources|3400
+I1203 04:42:51.752830  4948 handler.cpp:812] RawRequest|,16974075.RESTPP_1_1.1796272971752.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:51.763976  4949 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16974075.RESTPP_1_1.1796272971752.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:42:51.770808  4942 handler.cpp:812] RawRequest|,16777467.RESTPP_1_1.1796272971770.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:51.780592  4943 requestrecord.cpp:640] ReturnResult|0|10ms|GPE_1_1|16777467.RESTPP_1_1.1796272971770.N|user:|/query/OlympicsR2/find_events|2620
+I1203 04:42:51.787204  4944 handler.cpp:812] RawRequest|,16843004.RESTPP_1_1.1796272971787.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:51.794375  4945 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16843004.RESTPP_1_1.1796272971787.N|user:|/query/OlympicsR2/doc_chunks|3540
+I1203 04:42:51.803023  4946 handler.cpp:812] RawRequest|,16908540.RESTPP_1_1.1796272971802.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:42:51.812762  4947 requestrecord.cpp:640] ReturnResult|0|10ms|GPE_1_1|16908540.RESTPP_1_1.1796272971802.N|user:|/query/OlympicsR2/event_claims|9200
+I1203 04:43:01.662245  4942 handler.cpp:812] RawRequest|,16777468.RESTPP_1_1.1796272981662.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:01.674273  4943 requestrecord.cpp:640] ReturnResult|0|12ms|GPE_1_1|16777468.RESTPP_1_1.1796272981662.N|user:|/query/OlympicsR2/find_events|1862
+I1203 04:43:01.687878  4944 handler.cpp:812] RawRequest|,16843005.RESTPP_1_1.1796272981687.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:01.700974  4945 requestrecord.cpp:640] ReturnResult|0|13ms|GPE_1_1|16843005.RESTPP_1_1.1796272981687.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:01.708278  4946 handler.cpp:812] RawRequest|,16908541.RESTPP_1_1.1796272981708.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:01.712227  4947 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16908541.RESTPP_1_1.1796272981708.N|user:|/query/OlympicsR2/find_events|1862
+I1203 04:43:01.723711  4948 handler.cpp:812] RawRequest|,16974077.RESTPP_1_1.1796272981723.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:01.728047  4949 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16974077.RESTPP_1_1.1796272981723.N|user:|/query/OlympicsR2/sources|1801
+I1203 04:43:01.742564  4942 handler.cpp:812] RawRequest|,16777469.RESTPP_1_1.1796272981742.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:01.752692  4943 requestrecord.cpp:640] ReturnResult|0|10ms|GPE_1_1|16777469.RESTPP_1_1.1796272981742.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:01.759670  4944 handler.cpp:812] RawRequest|,16843006.RESTPP_1_1.1796272981759.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:01.768379  4945 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16843006.RESTPP_1_1.1796272981759.N|user:|/query/OlympicsR2/find_events|1862
+I1203 04:43:01.776928  4946 handler.cpp:812] RawRequest|,16908542.RESTPP_1_1.1796272981776.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:01.784145  4947 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16908542.RESTPP_1_1.1796272981776.N|user:|/query/OlympicsR2/doc_chunks|3052
+I1203 04:43:01.792896  4948 handler.cpp:812] RawRequest|,16974078.RESTPP_1_1.1796272981792.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:01.803619  4949 requestrecord.cpp:640] ReturnResult|0|11ms|GPE_1_1|16974078.RESTPP_1_1.1796272981792.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:18.424731  4942 handler.cpp:812] RawRequest|,16777470.RESTPP_1_1.1796272998424.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:18.437214  4943 requestrecord.cpp:640] ReturnResult|0|13ms|GPE_1_1|16777470.RESTPP_1_1.1796272998424.N|user:|/query/OlympicsR2/find_events|1862
+I1203 04:43:18.444902  4944 handler.cpp:812] RawRequest|,16843007.RESTPP_1_1.1796272998444.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:18.463451  4945 requestrecord.cpp:640] ReturnResult|0|19ms|GPE_1_1|16843007.RESTPP_1_1.1796272998444.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:18.473654  4946 handler.cpp:812] RawRequest|,16908543.RESTPP_1_1.1796272998473.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:18.477444  4947 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16908543.RESTPP_1_1.1796272998473.N|user:|/query/OlympicsR2/find_events|1862
+I1203 04:43:18.491438  4948 handler.cpp:812] RawRequest|,16974079.RESTPP_1_1.1796272998491.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:18.496135  4949 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16974079.RESTPP_1_1.1796272998491.N|user:|/query/OlympicsR2/sources|1801
+I1203 04:43:18.505101  4942 handler.cpp:812] RawRequest|,16777471.RESTPP_1_1.1796272998505.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:18.510871  4943 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16777471.RESTPP_1_1.1796272998505.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:18.519366  4944 handler.cpp:812] RawRequest|,16843008.RESTPP_1_1.1796272998519.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:18.524156  4945 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16843008.RESTPP_1_1.1796272998519.N|user:|/query/OlympicsR2/find_events|1862
+I1203 04:43:18.535638  4946 handler.cpp:812] RawRequest|,16908544.RESTPP_1_1.1796272998535.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:18.538709  4947 requestrecord.cpp:640] ReturnResult|0|3ms|GPE_1_1|16908544.RESTPP_1_1.1796272998535.N|user:|/query/OlympicsR2/doc_chunks|3052
+I1203 04:43:18.554167  4948 handler.cpp:812] RawRequest|,16974080.RESTPP_1_1.1796272998554.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:18.561535  4949 requestrecord.cpp:640] ReturnResult|0|7ms|GPE_1_1|16974080.RESTPP_1_1.1796272998554.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:26.420878  4942 handler.cpp:812] RawRequest|,16777472.RESTPP_1_1.1796273006420.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:26.452894  4943 requestrecord.cpp:640] ReturnResult|0|32ms|GPE_1_1|16777472.RESTPP_1_1.1796273006420.N|user:|/query/OlympicsR2/sources|618
+I1203 04:43:26.468322  4944 handler.cpp:812] RawRequest|,16843009.RESTPP_1_1.1796273006468.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/text_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:26.483276  4945 requestrecord.cpp:640] ReturnResult|0|15ms|GPE_1_1|16843009.RESTPP_1_1.1796273006468.N|user:|/query/OlympicsR2/text_search|3015
+I1203 04:43:26.496152  4946 handler.cpp:812] RawRequest|,16908545.RESTPP_1_1.1796273006496.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/text_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:26.546981  4947 requestrecord.cpp:640] ReturnResult|0|50ms|GPE_1_1|16908545.RESTPP_1_1.1796273006496.N|user:|/query/OlympicsR2/text_search|84383
+I1203 04:43:26.583600  4948 handler.cpp:812] RawRequest|,16974081.RESTPP_1_1.1796273006579.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/vector_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:26.617378  4949 requestrecord.cpp:640] ReturnResult|0|38ms|GPE_1_1|16974081.RESTPP_1_1.1796273006579.N|user:|/query/OlympicsR2/vector_search|5681
+I1203 04:43:28.847261  4942 handler.cpp:812] RawRequest|,16777473.RESTPP_1_1.1796273008847.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:28.852182  4943 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16777473.RESTPP_1_1.1796273008847.N|user:|/query/OlympicsR2/doc_chunks|3052
+I1203 04:43:28.862656  4944 handler.cpp:812] RawRequest|,16843010.RESTPP_1_1.1796273008862.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:28.960992  4945 requestrecord.cpp:640] ReturnResult|0|98ms|GPE_1_1|16843010.RESTPP_1_1.1796273008862.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:28.967782  4946 handler.cpp:812] RawRequest|,16908546.RESTPP_1_1.1796273008967.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:28.975133  4947 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16908546.RESTPP_1_1.1796273008967.N|user:|/query/OlympicsR2/sources|1801
+I1203 04:43:28.980825  4948 handler.cpp:812] RawRequest|,16974082.RESTPP_1_1.1796273008980.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:28.986069  4949 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16974082.RESTPP_1_1.1796273008980.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:29.002076  4942 handler.cpp:812] RawRequest|,16777474.RESTPP_1_1.1796273009002.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:29.011157  4943 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16777474.RESTPP_1_1.1796273009002.N|user:|/query/OlympicsR2/event_claims|11327
+I1203 04:43:40.517467  4944 handler.cpp:812] RawRequest|,16843011.RESTPP_1_1.1796273020517.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:40.523072  4945 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16843011.RESTPP_1_1.1796273020517.N|user:|/query/OlympicsR2/find_events|2675
+I1203 04:43:40.532424  4946 handler.cpp:812] RawRequest|,16908547.RESTPP_1_1.1796273020532.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:40.544075  4947 requestrecord.cpp:640] ReturnResult|0|12ms|GPE_1_1|16908547.RESTPP_1_1.1796273020532.N|user:|/query/OlympicsR2/event_claims|12980
+I1203 04:43:40.553184  4948 handler.cpp:812] RawRequest|,16974083.RESTPP_1_1.1796273020553.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:40.557243  4949 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16974083.RESTPP_1_1.1796273020553.N|user:|/query/OlympicsR2/find_events|2675
+I1203 04:43:40.566540  4942 handler.cpp:812] RawRequest|,16777475.RESTPP_1_1.1796273020566.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:40.571166  4943 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16777475.RESTPP_1_1.1796273020566.N|user:|/query/OlympicsR2/doc_chunks|3400
+I1203 04:43:40.583171  4944 handler.cpp:812] RawRequest|,16843012.RESTPP_1_1.1796273020583.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:40.589033  4945 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16843012.RESTPP_1_1.1796273020583.N|user:|/query/OlympicsR2/event_claims|12980
+I1203 04:43:40.599049  4946 handler.cpp:812] RawRequest|,16908548.RESTPP_1_1.1796273020598.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:40.603175  4947 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16908548.RESTPP_1_1.1796273020598.N|user:|/query/OlympicsR2/find_events|2675
+I1203 04:43:40.615821  4948 handler.cpp:812] RawRequest|,16974084.RESTPP_1_1.1796273020615.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:40.628779  4949 requestrecord.cpp:640] ReturnResult|0|13ms|GPE_1_1|16974084.RESTPP_1_1.1796273020615.N|user:|/query/OlympicsR2/sources|3602
+I1203 04:43:40.638065  4942 handler.cpp:812] RawRequest|,16777476.RESTPP_1_1.1796273020637.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:40.654695  4943 requestrecord.cpp:640] ReturnResult|0|17ms|GPE_1_1|16777476.RESTPP_1_1.1796273020637.N|user:|/query/OlympicsR2/event_claims|12980
+I1203 04:43:51.912390  4944 handler.cpp:812] RawRequest|,16843013.RESTPP_1_1.1796273031912.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:51.925099  4945 requestrecord.cpp:640] ReturnResult|0|13ms|GPE_1_1|16843013.RESTPP_1_1.1796273031912.N|user:|/query/OlympicsR2/find_events|2675
+I1203 04:43:51.946595  4946 handler.cpp:812] RawRequest|,16908549.RESTPP_1_1.1796273031946.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:51.965376  4947 requestrecord.cpp:640] ReturnResult|0|19ms|GPE_1_1|16908549.RESTPP_1_1.1796273031946.N|user:|/query/OlympicsR2/event_claims|12980
+I1203 04:43:51.974023  4948 handler.cpp:812] RawRequest|,16974085.RESTPP_1_1.1796273031973.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:51.977864  4949 requestrecord.cpp:640] ReturnResult|0|4ms|GPE_1_1|16974085.RESTPP_1_1.1796273031973.N|user:|/query/OlympicsR2/find_events|2675
+I1203 04:43:51.987603  4942 handler.cpp:812] RawRequest|,16777477.RESTPP_1_1.1796273031987.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:52.001219  4943 requestrecord.cpp:640] ReturnResult|0|14ms|GPE_1_1|16777477.RESTPP_1_1.1796273031987.N|user:|/query/OlympicsR2/sources|3602
+I1203 04:43:52.008545  4944 handler.cpp:812] RawRequest|,16843014.RESTPP_1_1.1796273032008.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:52.014186  4945 requestrecord.cpp:640] ReturnResult|0|6ms|GPE_1_1|16843014.RESTPP_1_1.1796273032008.N|user:|/query/OlympicsR2/event_claims|12980
+I1203 04:43:52.025142  4946 handler.cpp:812] RawRequest|,16908550.RESTPP_1_1.1796273032025.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/find_events|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:52.030723  4947 requestrecord.cpp:640] ReturnResult|0|5ms|GPE_1_1|16908550.RESTPP_1_1.1796273032025.N|user:|/query/OlympicsR2/find_events|2675
+I1203 04:43:52.041582  4948 handler.cpp:812] RawRequest|,16974086.RESTPP_1_1.1796273032041.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/doc_chunks|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:52.044483  4949 requestrecord.cpp:640] ReturnResult|0|3ms|GPE_1_1|16974086.RESTPP_1_1.1796273032041.N|user:|/query/OlympicsR2/doc_chunks|3400
+I1203 04:43:52.055622  4942 handler.cpp:812] RawRequest|,16777478.RESTPP_1_1.1796273032055.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/event_claims|async = 0|payload_data.size() = 0|api = v2
+I1203 04:43:52.071712  4943 requestrecord.cpp:640] ReturnResult|0|16ms|GPE_1_1|16777478.RESTPP_1_1.1796273032055.N|user:|/query/OlympicsR2/event_claims|12980
+I1203 04:44:02.046008  4946 handler.cpp:812] RawRequest|,16908551.RESTPP_1_1.1796273042045.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/text_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:44:02.108299  4947 requestrecord.cpp:640] ReturnResult|0|63ms|GPE_1_1|16908551.RESTPP_1_1.1796273042045.N|user:|/query/OlympicsR2/text_search|112252
+I1203 04:44:02.143536  4948 handler.cpp:812] RawRequest|,16974087.RESTPP_1_1.1796273042142.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/vector_search|async = 0|payload_data.size() = 0|api = v2
+I1203 04:44:02.162886  4949 requestrecord.cpp:640] ReturnResult|0|20ms|GPE_1_1|16974087.RESTPP_1_1.1796273042142.N|user:|/query/OlympicsR2/vector_search|11664
+I1203 04:44:02.172096  4942 handler.cpp:812] RawRequest|,16777479.RESTPP_1_1.1796273042172.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:44:02.180971  4943 requestrecord.cpp:640] ReturnResult|0|8ms|GPE_1_1|16777479.RESTPP_1_1.1796273042172.N|user:|/query/OlympicsR2/sources|4955
+I1203 04:44:02.187820  4944 handler.cpp:812] RawRequest|,16843016.RESTPP_1_1.1796273042187.N,NNN,0,0,0,0,S,|POST|/query/OlympicsR2/sources|async = 0|payload_data.size() = 0|api = v2
+I1203 04:44:02.196609  4945 requestrecord.cpp:640] ReturnResult|0|9ms|GPE_1_1|16843016.RESTPP_1_1.1796273042187.N|user:|/query/OlympicsR2/sources|3963

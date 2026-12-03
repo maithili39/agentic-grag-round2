@@ -1,10 +1,12 @@
-"""Build eval/blind_questions.jsonl: a sealed check on honesty and calibration.
+"""Build eval/blind_questions.jsonl: a check on honesty and calibration.
 
     python eval/make_blind.py [data/graph]
     python eval/make_blind.py --seed 7 --prefix calib --out eval/calib_questions.jsonl         --exclude eval/blind_questions.jsonl
 
 The second form builds an open calibration set the same way, from other
-documents: it is the one to read and tune on, so this set stays sealed.
+documents: it is the one to read and tune on. (The blind set was kept sealed until
+2026-12-02; its failures by template were then read, and rows audited, so it is no
+longer an unseen test.)
 
 Known limit of the missing_edition check: it looks for the year next to the event's
 name, so an event titled only "Men's"/"Women's" is never matched, and a later
