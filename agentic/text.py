@@ -59,7 +59,7 @@ _STRAY_DOT = re.compile(r"(?<!\d)\.|\.(?!\d)")
 
 @lru_cache(maxsize=200_000)
 def words(text: str | None) -> tuple[str, ...]:
-    """The comparison words of a name: "Men's 10,000 metres" -> (men, 10000, metre).
+    """The comparison words of a name: "Men's 1,500 metres" -> (men, 1500, metre).
 
     The possessive is dropped so "men's" and "mens" both give "men", and the
     unit after a number is unified so "50-metre freestyle" and "50 metres
@@ -87,8 +87,8 @@ def slug(text: str | None) -> str:
 
 
 # Words a question uses around an event name that are never part of the name
-# itself. Dropped from event-name queries so that "the men's 80 kg taekwondo
-# event at the Olympics" can still be matched word for word against "men 80 kg".
+# itself. Dropped from event-name queries so that a name
+# inside a sentence can still be matched word for word against the stored name.
 FILLER = frozenset({
     "the", "a", "an", "at", "in", "of", "event", "events", "olympic", "olympics",
     "games", "summer", "winter", "competition", "final", "race", "contest",

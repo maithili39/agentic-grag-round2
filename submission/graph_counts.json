@@ -4,7 +4,7 @@
   "vertices": {
     "Athlete": 9139,
     "Chunk": 22690,
-    "Claim": 209,
+    "Claim": 206,
     "Doc": 3530,
     "Event": 2727,
     "EventSeries": 634,
@@ -17,13 +17,13 @@
     "Sport": 48,
     "Venue": 403
   },
-  "vertices_total": 43112,
+  "vertices_total": 43109,
   "edges": {
     "ABOUT": 43,
-    "ASSERTS": 209,
+    "ASSERTS": 206,
     "AT_GAMES": 2727,
-    "CLAIM_OF": 213,
-    "CONFIRMS": 39,
+    "CLAIM_OF": 212,
+    "CONFIRMS": 45,
     "DESCRIBES": 3464,
     "DIRECTED_BY": 555,
     "HAS_CHUNK": 22690,
@@ -35,9 +35,9 @@
     "MENTIONS": 41,
     "NEXT_EDITION": 21,
     "PLACED": 1337,
-    "REPEATS": 5,
+    "REPEATS": 4,
     "STARRING": 3070,
-    "SUPERSEDES": 24,
+    "SUPERSEDES": 23,
     "TERM_PREDECESSOR": 223,
     "TERM_SUCCESSOR": 223,
     "WON_BY_NATION": 8485

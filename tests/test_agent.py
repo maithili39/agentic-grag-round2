@@ -236,3 +236,33 @@ def test_a_repeated_call_is_answered_from_its_earlier_result_not_run_again():
     assert FakeTools.runs == 1 and record["answer"] == "Japan"
     repeat = [s for s in record["trace"] if s["tool"] == "repeat_call"]
     assert len(repeat) == 1 and repeat[0]["same_as_round"] == 1 and not repeat[0]["tigergraph"]
+
+
+class _SearchTG(_FakeTG):
+    """Eight documents contain the rare word; similar passages crowd the fused ranking."""
+
+    def __init__(self, n):
+        super().__init__()
+        self.n = n
+
+    def query(self, name, params):
+        from agentic.tg.client import QueryCall
+        result = []
+        if name == "text_search":
+            result = [{"chunks": [{"v_id": f"W{i:02d}:0", "attributes": {
+                "doc_id": f"W{i:02d}", "title": f"Doc {i}", "kind": "film", "text": "about a zyx here", "hits": 1}}
+                for i in range(self.n)]}]
+        return QueryCall(name, params, result, self.n, 1.0, "t")
+
+
+def _search(n):
+    tools = Tools(_SearchTG(n))
+    similar = [{"id": f"S{i}:0", "doc_id": f"S{i}", "title": "Similar", "kind": "other", "text": "t"} for i in range(8)]
+    tools._vector = lambda *a: (similar, {h["id"]: 0.5 for h in similar})
+    return tools.t_text_search(Trace(tools.tg, "q1", "run"), terms=["zyx"])
+
+
+def test_every_document_with_the_words_is_shown_when_there_are_few():
+    assert {f"W{i:02d}" for i in range(8)} <= set(_search(8).doc_ids)
+    many = _search(40)  # a common word keeps the short ranked list and says there is more
+    assert len(many.doc_ids) == 6 and "more document(s) contain every word" in many.text

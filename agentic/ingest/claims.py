@@ -31,7 +31,7 @@ from agentic.ingest.evidence import NOT_ESTABLISHED, PERSON_LEVEL, norm_value
 from agentic.text import fold
 
 CACHE = Path(__file__).with_name("claims_cache.jsonl")
-PROMPT_VERSION = "claims-v3"
+PROMPT_VERSION = "claims-v4"
 ATTRIBUTES = ("result_place", "medal_count", "venue", "scheduled_start", "actual_start", "competitors",
               "registered_entries", "nations", "badges", "incident_duration", "incident_occurred", "timing",
               "eligibility", "nationality", "result_credited_to", "relationship", "other")
@@ -59,9 +59,9 @@ attribute, one of:
   registered_entries  how many entries or slots were registered (value: a number)
   nations             how many nations or NOCs took part (value: a number)
   badges              how many accreditation badges were scanned (value: a number)
-  incident_duration   how long an incident lasted (subject: the incident, e.g. "equipment pause"; value: minutes as a number)
+  incident_duration   how long an incident lasted (subject: the incident; value: minutes as a number)
   incident_occurred   whether an incident happened (subject: the incident; value: yes | no)
-  timing              a recorded time (subject: the athlete and what is timed, e.g. "<athlete> 9,000 m split"; value: the time)
+  timing              a recorded time (subject: the athlete and what is timed; value: the time)
   eligibility         an athlete's permission to compete (subject: the athlete; value: cleared | barred | under review)
   nationality         an athlete's sporting nationality (subject: the athlete; value: IOC code)
   result_credited_to  the nation an athlete's result counts for (subject: the athlete; value: IOC code)
