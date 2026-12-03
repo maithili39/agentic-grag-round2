@@ -167,9 +167,9 @@ is sent to the LLM or embedded.
 ## Running
 
 ```bash
-./run.sh questions_public.jsonl submission/answers_public.jsonl
-./run.sh questions_hidden.jsonl submission/answers_hidden.jsonl
-.venv/bin/python -m agentic.eval.judge questions_public.jsonl submission/answers_public.jsonl   # public accuracy
+./run.sh questions_public.jsonl runs/new/answers_public.jsonl
+./run.sh questions_hidden.jsonl runs/new/answers_hidden.jsonl
+.venv/bin/python -m agentic.eval.judge questions_public.jsonl runs/new/answers_public.jsonl   # public accuracy
 .venv/bin/python ask.py "<a question>"     # one question, with a live trace
 ```
 
@@ -208,6 +208,9 @@ is sent to the LLM or embedded.
 
 None of `eval/` is read by the agent.
 
+Write to a new folder, as above, not to `submission/`: that holds the submitted answers, and
+a run never adds to answers another version of the code made.
+
 `run.sh` writes the answers, `logs/tigergraph_query_log_<set>.jsonl` (every
 TigerGraph call with the run id, question id, step number and timestamp its trace
 step records), `logs/run_<set>.json` (settings, git commit, whether any code was
@@ -217,10 +220,10 @@ answers file. It resumes if interrupted, but only with the same code, settings a
 ### Release and reproduction
 
 ```bash
-./run.sh questions_public.jsonl submission/answers_public.jsonl --release   # refuses uncommitted code
-./run.sh questions_hidden.jsonl submission/answers_hidden.jsonl --release
-.venv/bin/python -m agentic.tg.server_log submission/              # TigerGraph's own RESTPP log of the runs
-.venv/bin/python -m agentic.eval.judge questions_public.jsonl submission/answers_public.jsonl
+./run.sh questions_public.jsonl runs/new/answers_public.jsonl --release   # refuses uncommitted code
+./run.sh questions_hidden.jsonl runs/new/answers_hidden.jsonl --release
+.venv/bin/python -m agentic.tg.server_log runs/new/                # TigerGraph's own RESTPP log of the runs
+.venv/bin/python -m agentic.eval.judge questions_public.jsonl runs/new/answers_public.jsonl
 .venv/bin/python -m agentic.eval.validate submission/ --tag <tag>   # every rule of the brief
 .venv/bin/python -m agentic.eval.results submission/                # README results from metrics.json
 .venv/bin/python -m agentic.eval.reproduce submission/answers_hidden.jsonl --random 5
