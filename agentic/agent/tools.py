@@ -602,7 +602,8 @@ class Tools:
                              f"listed only for a question that names team or relay events (include_team=true)")
                 team = []
             if team:
-                lines.append("  team events (the athlete is one of the names in the medal cell):")
+                lines.append("  team events (the athlete is one of the names in the medal cell; part of the "
+                             "answer only if the question names team or relay events):")
             for m in team:
                 lines.append(f"    {m['event_year']} {m['sport']} – {m['event_name']}: {m['colour']} "
                              f"({m['noc'] or 'no NOC stated'}; {m['team_size']} names) [{m['event_id']}]")
@@ -856,7 +857,8 @@ class Tools:
         if note:
             head += f" ({note})"
         lines = [head + ":"]
-        for r in ranked:
+
+        def show(r: dict) -> str:
             marks = []
             if words_:
                 marks.append(f"contains {int(r.get('thits', 0))}/{len(words_)} of the words")
@@ -864,11 +866,13 @@ class Tools:
                 marks.append("published on the date asked" if date in str(r.get("published_local", ""))
                              else "published on another date")
             about = "; ".join(sorted(r.get("about") or [])) or "no linked event"
-            lines.append(f"[{r['id']}] published {r.get('published_local')} ({r.get('published_utc')}) | "
-                         f"publisher: {r.get('publisher')} | signed/certified/binding: "
-                         f"{'yes' if r.get('is_signed') else 'no'}"
-                         + (f" | {'; '.join(marks)}" if marks else "")
-                         + f"\n  title: {r.get('title')}\n  text: {r.get('body')}\n  about: {about}")
+            return (f"[{r['id']}] published {r.get('published_local')} ({r.get('published_utc')}) | "
+                    f"publisher: {r.get('publisher')} | signed/certified/binding: "
+                    f"{'yes' if r.get('is_signed') else 'no'}"
+                    + (f" | {'; '.join(marks)}" if marks else "")
+                    + f"\n  title: {r.get('title')}\n  text: {r.get('body')}\n  about: {about}")
+
+        lines += [show(r) for r in ranked]
         # In scope, the resolution of the disputed facts comes first: for an event,
         # all of them; for an athlete, those about the athlete in the events the
         # records are about.
@@ -876,6 +880,18 @@ class Tools:
         if scoped:
             targets = event_ids[:2] or sorted({a.split(" = ", 1)[0] for r in ranked for a in r.get("about") or []})[:2]
             subject = () if event_ids else tuple(athlete_w)
+            if not event_ids:
+                # A record can bear on an athlete's result without naming the athlete
+                # (a list that leaves them out), so the event's other records follow.
+                others: dict[str, dict] = {}
+                for eid in targets:
+                    call = trace.tg_query("source_records", "sources", {
+                        "event_id": eid, "athlete_words": [], "terms": words_, "published_on": ""})
+                    others |= {r["id"]: r for r in _rows(call.result, "records") if r["id"] not in records}
+                if others:
+                    lines.append(f"{len(others)} other record(s) about the same event(s), not naming the athlete:")
+                    lines += [show(r) for r in sorted(others.values(), key=lambda r: r.get("published_utc", ""))]
+                    cited += others
             at = 1
             for eid in targets:
                 block, resolved_ids = self._resolution_block(trace, "source_records", eid, subject)
