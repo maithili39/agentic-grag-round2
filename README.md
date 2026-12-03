@@ -173,6 +173,18 @@ is sent to the LLM or embedded.
 .venv/bin/python ask.py "<a question>"     # one question, with a live trace
 ```
 
+### Web page
+
+A local page to ask questions and watch each step, and to read the submitted answers
+(needs Node 18 or later to build):
+
+```bash
+(cd web && npm ci && npm run build)      # once
+.venv/bin/python web/server.py           # then open http://localhost:8765
+```
+
+It listens on this computer only, answers one question at a time, and the API key stays in `.env`.
+
 ## Evaluation
 
 ```bash
@@ -289,4 +301,5 @@ ask.py            one question with a live trace
 eval/             the grader's data: public-answer facts, calibration labels, country codes
 docs/             ARCHITECTURE.md (the design in detail)
 submission/       the answers, metrics, logs and graph counts
+web/              the local web page (React) and its server
 ```
