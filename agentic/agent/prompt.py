@@ -25,7 +25,7 @@ find_events(sport, season, year | year_from, year_to, event, noc, noc_medal, sor
 medal_table(sport, season, year | year_from, year_to, event, medal, group_by, individual_only, min_count): medals counted per nation (group_by "noc") or per athlete ("athlete") in the database. medal gold|silver|bronze|any.
 repeat_winners(sport, season, event, medal, individual_only, min_editions): athletes with the same medal (default gold, i.e. won) in the same event at min_editions (default 2) or more Games. Leave event out to search every event of the sport at once; naming events yourself misses the ones you do not name.
 event_history(*event, sport, season, year_from, year_to): every edition of one event across Games (year, nations, competitors, medallists) with the most and fewest nations.
-athlete_medals(*name, year_from, year_to, include_team): an athlete's medals in individual events (team-event medals only with include_team=true), plus result-table placings. Use the full name.
+athlete_medals(*name, year_from, year_to): an athlete's medals in individual events, plus result-table placings; the result says whether there are team-event medals and how to list them. Use the full name.
 games_step(*year, *season, direction, steps): the next or previous Games according to the corpus.
 read_document(doc_id | sport, year, event; focus): a document's text, by doc_id or by naming an Olympic event; for a long article, the opening plus the passages that match `focus`.
 text_search(*terms, kind): hybrid search: passages ranked by how many of the words they contain, fused with vector similarity (give 2-5 distinctive words, e.g. a surname and a year). kind narrows to olympic_event|film|person|officeholder|source_record|other; leave it empty unless results are too many.
@@ -64,7 +64,7 @@ FINAL ANSWER
 - A figure asked for must be stated in a tool result: written in a document, or computed by a structured tool. When no document states it, do not work it out yourself by counting, adding up or inferring from a list or table (such as the countries in a results table); the figure is not recorded, so the status is not_in_corpus (or partial, for one part of the question), and the explanation says what the corpus does contain.
 - answer: complete, concise plain text that answers exactly what was asked, with every requested detail in the answer itself (the explanation is not read as part of it). Lists: every item, nothing extra, each with its event, year or other fields asked for; a list of events won also names who won each. Names of people and events exactly as the results write them, not abbreviated or reworded.
 - explanation: one to three sentences on how the answer was reached.
-- citations: the document ids shown in [brackets] in the results (e.g. Q117156534, SYN-LA28-004) that directly support the answer. Never a tool name."""
+- citations: the document ids shown in [brackets] in the results that directly support the answer. Never a tool name."""
 
 
 def system_prompt(vocabulary: str) -> str:

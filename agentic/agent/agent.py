@@ -41,6 +41,14 @@ _BUDGET = AgentBudget.from_env()
 MAX_RESULT_CHARS = _BUDGET.result_chars
 EVIDENCE_CHARS = _BUDGET.evidence_chars
 STATUSES = ("answered", "partial", "not_in_corpus")
+ATTEMPTS = 2               # fresh starts on a question whose attempt ended without an answer
+_DOC_ID = re.compile(r"[A-Za-z][A-Za-z0-9-]*\d")  # anything shaped like a document id
+
+
+class NoAnswer(RuntimeError):
+    """The model gave no readable answer. That says nothing about the corpus, so it is
+    a failed attempt to run again, never a not_in_corpus answer."""
+
 
 QUERY_GRAPH = {"type": "function", "function": {
     "name": "query_graph",
@@ -114,6 +122,14 @@ def resolve_citation(cited: str, seen: set[str]) -> str | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def needs_citation(final: dict, shown: set[str]) -> bool:
+    """Whether an answer rests on nothing it can point to: no citation is a document it was shown."""
+    if str(final.get("status", "")).lower() == "not_in_corpus":
+        return False
+    cited = [str(c).strip("[] ") for c in final.get("citations") or []]
+    return not any(resolve_citation(c, shown) for c in cited)
+
+
 def with_sources(answer, sources: str):
     """The answer text with the SOURCES lines after it: the answer is what is read, so
     why each disagreeing source differs belongs in it. A placeholder ("none", "n/a")
@@ -154,23 +170,49 @@ class Agent:
         started = time.perf_counter()
         trace = Trace(self.tg, qid, self.run_id)
         trace.observer = observer
+        for attempt in range(ATTEMPTS):  # every attempt's steps and tokens stay in the trace
+            final, rounds, shown = self._investigate(question, trace, attempt * MAX_REJECTED)
+            if final is not None:
+                break
+        else:
+            raise NoAnswer(f"no readable answer in {ATTEMPTS} attempts "
+                           f"({trace.input_tokens} input and {trace.output_tokens} output tokens used)")
+
+        if verify.needs_check(final, rounds):
+            final = self._status_check(question, final, rounds, trace)
+        record = self._finalise(qid, final, shown, trace)
+        record["latency_ms"] = round((time.perf_counter() - started) * 1000)
+        # Every document the model was shown, in first-seen order: what retrieval
+        # surfaced, so a missed document can be told from an unused one.
+        record["evidence_doc_ids"] = shown
+        record["trace"] = trace.steps
+        return record
+
+    def _investigate(self, question: str, trace: Trace, attempt: int) -> tuple[dict | None, list[str], list[str]]:
+        """Plan, query and evaluate until the model answers: (its answer or None, each round's
+        results, the documents it was shown)."""
         evidence: list[str] = []
+        displayed: dict[str, None] = {}  # documents whose id was in a prompt: a cut result shows fewer than it found
+        asked_for_citation = False
+        first_step = len(trace.steps)
         rounds: list[str] = []
         seen: dict[str, int] = {}  # call_key -> the round that ran it
         final: dict | None = None
         notice = ""
-        attempt = 0  # seed offset; advances only after a rejected generation
-        budget = EVIDENCE_CHARS
+        budget = EVIDENCE_CHARS  # `attempt` is the seed offset; it advances after a rejected generation
 
         for _ in range(MAX_LLM_CALLS + MAX_REJECTED):
-            calls_made = sum(1 for s in trace.steps if "input_tokens" in s and s.get("note") != REJECTED)
+            calls_made = sum(1 for s in trace.steps[first_step:]
+                             if "input_tokens" in s and s.get("note") != REJECTED)
             if calls_made >= MAX_LLM_CALLS:
                 break
             last = calls_made == MAX_LLM_CALLS - 1
             ts = now_iso()
+            turn = self._turn(question, rounds, last, notice, budget)
+            visible = set(_DOC_ID.findall(turn))
+            displayed |= dict.fromkeys(d for d in evidence if d in visible)
             completion = self.llm.complete(
-                [{"role": "system", "content": self.system},
-                 {"role": "user", "content": self._turn(question, rounds, last, notice, budget)}],
+                [{"role": "system", "content": self.system}, {"role": "user", "content": turn}],
                 tools=None if last else [QUERY_GRAPH], tool_choice="auto", seed_offset=attempt,
                 rejections_ok=True)
             stage = "plan" if not rounds else "llm_review"
@@ -185,6 +227,12 @@ class Agent:
                     # model's own memory; it is refused.
                     trace.llm("plan", completion, ts, note="answered before querying; refused")
                     notice = "Your previous reply answered without querying the graph. Call query_graph first."
+                    continue
+                if not last and not asked_for_citation and needs_citation(answer, set(displayed)):
+                    asked_for_citation = True
+                    trace.llm("llm_answer", completion, ts, note="cites no document it was shown; asked again")
+                    notice = ("Your previous reply cited no document from the results above. Reply again citing the "
+                              "documents that support it, or call query_graph, or answer not_in_corpus.")
                     continue
                 trace.llm("llm_answer", completion, ts)
                 final = answer
@@ -220,16 +268,7 @@ class Agent:
                 shown = ", ".join(f"{k}={v}" for k, v in c["args"].items())
                 blocks.append(f"{c['tool']}({shown}) -> {out.status}\n{text}")
             rounds.append("\n\n".join(blocks) or "no valid calls")
-
-        if verify.needs_check(final, rounds):
-            final = self._status_check(question, final, rounds, trace)
-        record = self._finalise(qid, final, evidence, trace)
-        record["latency_ms"] = round((time.perf_counter() - started) * 1000)
-        # Every document a tool showed the model, in first-seen order: what
-        # retrieval surfaced, so a missed document can be told from an unused one.
-        record["evidence_doc_ids"] = list(dict.fromkeys(evidence))
-        record["trace"] = trace.steps
-        return record
+        return final, rounds, list(displayed)
 
     @staticmethod
     def _turn(question: str, rounds: list[str], last: bool, notice: str,
@@ -287,15 +326,10 @@ class Agent:
                   **({"note": note} if note else {}))
         return checked
 
-    def _finalise(self, qid: str, final: dict | None, evidence: list[str], trace: Trace) -> dict:
+    def _finalise(self, qid: str, final: dict, evidence: list[str], trace: Trace) -> dict:
         """Deterministic, question-agnostic checks on the model's final answer."""
         started, ts = time.perf_counter(), now_iso()
         notes = []
-        if final is None:
-            final = {"status": "not_in_corpus", "answer": "not_in_corpus",
-                     "explanation": "The agent did not reach an answer within its step budget.",
-                     "citations": []}
-            notes.append("no final answer from the model; reported as not established")
         status = str(final.get("status", "")).strip().lower().replace(" ", "_")
         if status not in STATUSES:
             notes.append(f"status {status!r} normalised to 'answered'")
@@ -310,9 +344,15 @@ class Agent:
             notes.append(f"shortened citations expanded to the returned ids: {expanded}")
         if dropped:
             notes.append(f"dropped citations no tool returned: {dropped}")
-        if status != "not_in_corpus" and not seen:
-            notes.append("no tool returned any evidence; status set to not_in_corpus")
-            status = "not_in_corpus"
+        if not kept and status != "not_in_corpus":
+            # The documents the answer itself names count as its citations.
+            text = f"{final.get('answer')} {final.get('explanation')}"
+            kept = list(dict.fromkeys(d for d in _DOC_ID.findall(text) if d in seen))
+            if kept:
+                notes.append("cited the documents the answer names")
+            else:
+                notes.append("no document it was shown supports the answer; status set to not_in_corpus")
+                status = "not_in_corpus"
         answer = final.get("answer")
         if str(answer).strip().strip(".").lower() == "not_in_corpus" and status != "not_in_corpus":
             notes.append(f"answer text is not_in_corpus; status {status!r} set to match")

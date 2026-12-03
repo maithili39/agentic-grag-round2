@@ -217,9 +217,12 @@ model reads results, it does not compute them.
    own knowledge), or nothing established. A figure the model worked out itself because
    no document states it counts as nothing established. Code sets `not_in_corpus` (keeping the draft in
    the explanation as what the corpus contains) or `partial`. A `status_check` step.
-6. **Answer check.** A deterministic, question-agnostic step keeps only citations some
-   tool returned, and turns an "answered" with no evidence at all into
-   `not_in_corpus`. It is recorded as the `answer_check` trace step.
+6. **Answer check.** A deterministic, question-agnostic step keeps only citations
+   of documents the model was shown (a document cut from a long result does not count).
+   An answer citing none is asked for its documents once; without any it is not kept. It
+   is recorded as the `answer_check` trace step. An attempt that ends without a readable
+   answer is started again once and then stops the run, and so does an unreachable
+   TigerGraph: neither says anything about the corpus.
 
 The prompt carries general rules of evidence taken from the brief's challenges:
 official decisions outrank provisional displays and unofficial reports; later
@@ -227,8 +230,7 @@ publication of older data does not win; apply stated effective times and
 supersessions; keep registrations, starters, badges and estimates apart; missing
 evidence is not evidence of absence. The `evidence` tool applies the same rules
 per fact, so the model's job is to read the resolution and explain it. The prompt
-contains no answer and names no athlete or event; two document ids show the model how
-to write a citation.
+names no event, athlete, document or answer.
 
 ## 6. Traces, logs, metrics and the release checks
 

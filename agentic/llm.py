@@ -30,6 +30,7 @@ from agentic.config import LLMSettings
 _MAX_ATTEMPTS = 8
 _MAX_SLEEP_S = 60.0
 _HEADROOM_TOKENS = 3000
+_CALL_TIMEOUT_S = 45.0  # a normal call takes under 20 s; a stalled one is sent again
 
 
 class QuotaExhausted(RuntimeError):
@@ -115,9 +116,9 @@ class LLM:
     def _make(self):
         s = self.settings
         if s.provider == "groq" and not s.base_url:
-            return Groq(api_key=self._keys[self._i], timeout=120.0, max_retries=0)
+            return Groq(api_key=self._keys[self._i], timeout=_CALL_TIMEOUT_S, max_retries=0)
         from openai import OpenAI  # the OpenAI-compatible endpoints (gemini)
-        return OpenAI(api_key=self._keys[self._i], base_url=s.base_url, timeout=120.0, max_retries=0)
+        return OpenAI(api_key=self._keys[self._i], base_url=s.base_url, timeout=_CALL_TIMEOUT_S, max_retries=0)
 
     def _rotate(self) -> bool:
         if len(self._keys) < 2:

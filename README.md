@@ -112,13 +112,12 @@ does not compute them.
 3. **Evaluate** — the model reads the results and either asks for more (retry with other words, read an article, fetch the sources behind a result) or answers. An LA 2028 event's results carry its *Resolved evidence*: for each disputed fact, the accepted value and why every other source differs. A call repeated within the question is answered from its earlier result (`repeat_call` step), not queried again.
 4. **Stop** — when the evidence answers the question; at most five LLM calls before the status check (plus up to four retries of a rejected generation, tokens counted), the last must answer; an answer before any query is refused. The answer names each disagreeing source and why it differs (`SOURCES`, appended to the answer).
 5. **Status check** — every answered or partial draft gets one small model call (about 550 tokens) on what the draft gives: the value asked for, a definite yes/no, part of it, or nothing established; code sets `not_in_corpus` or `partial` from that (`status_check` step).
-6. **Answer check** — a deterministic step keeps only citations a tool returned and refuses "answered" with no evidence.
+6. **Answer check** — a deterministic step keeps only citations of documents the model was actually shown. An answer that cites none is asked for its documents once, and is not kept without any. An attempt that ends without a readable answer, or an unreachable database, is an error to run again, never `not_in_corpus`.
 
 The prompt carries general rules of evidence from the brief (official decisions
 outrank provisional and unofficial reports; later publication of old data does not
 win; apply effective times; keep registrations, starters and estimates apart;
-missing evidence is not evidence of absence). It contains no answer and names no athlete or
-event; two document ids show the model how to write a citation.
+missing evidence is not evidence of absence). It names no event, athlete, document or answer.
 
 ---
 
@@ -213,7 +212,7 @@ None of `eval/` is read by the agent.
 TigerGraph call with the run id, question id, step number and timestamp its trace
 step records), `logs/run_<set>.json` (settings, git commit, whether any code was
 uncommitted, the questions file's hash) and `metrics.json`, all next to the
-answers file. It resumes if interrupted.
+answers file. It resumes if interrupted, but only with the same code, settings and questions.
 
 ### Release and reproduction
 

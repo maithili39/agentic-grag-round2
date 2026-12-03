@@ -40,7 +40,8 @@ from agentic.eval.metrics import public_accuracy, run_prices, summarise
 STATUSES = {"answered", "partial", "not_in_corpus"}
 FIELDS = ("qid", "status", "answer", "explanation", "citations", "input_tokens", "output_tokens",
           "latency_ms", "trace")
-SETTINGS = ("model", "temperature", "seed", "reasoning_effort", "max_output_tokens", "tigergraph")
+SETTINGS = ("model", "temperature", "seed", "reasoning_effort", "max_output_tokens", "evidence_chars",
+            "result_chars", "tigergraph")
 CODE_PATHS = ("agentic", "ask.py", "build.sh", "run.sh", "pyproject.toml", "uv.lock", "requirements.lock")
 TIMING_BAND = (0.7, 1.05)  # step times / latency_ms
 

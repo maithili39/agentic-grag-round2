@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from agentic.agent.agent import Agent
-from agentic.agent.tools import Tools, _join_chunks, _rows, _snippet
+from agentic.agent.tools import RESULT_CHARS, Tools, _join_chunks, _rows, _snippet
 from agentic.agent.trace import Trace
 from agentic.eval.metrics import summarise
 from agentic.tg.client import count_rows
@@ -290,3 +290,46 @@ def test_records_for_an_athlete_include_the_events_records_that_do_not_name_them
     assert out.doc_ids == ["R1", "R2"]
     event = tools.t_source_records(Trace(tools.tg, "q1", "run"), event_id="E1")
     assert "other record(s)" not in event.text and event.doc_ids == ["R1", "R2"]
+
+
+class _ResultTG(_FakeTG):
+    """Answers every query with one fixed result."""
+
+    def __init__(self, result):
+        super().__init__()
+        self.result = result
+
+    def query(self, name, params):
+        from agentic.tg.client import QueryCall
+        return QueryCall(name, params, self.result, 1, 1.0, "t")
+
+
+def _events(nations: list[int]) -> list[dict]:
+    """A find_events result with one event per nations figure."""
+    rows = [{"v_id": f"E{i:02}", "attributes": {
+        "title": f"Example sport at the 2024 Summer Olympics – Event {i:02}", "event_name": f"Event {i:02}",
+        "year": 2024, "venue": "A long venue name " * 8, "nations": n, "gold": f"Winner {i:02}"}}
+        for i, n in enumerate(nations)]
+    return [{"matched": len(rows)}, {"with_value": len(rows)}, {"events": rows}]
+
+
+def test_a_long_event_list_is_shortened_not_cut():
+    tools = Tools(_ResultTG(_events([10] * 48)))
+    out = tools.t_find_events(Trace(tools.tg, "q1", "run"), year=2024)
+    assert "short form" in out.text and len(out.text) <= RESULT_CHARS
+    assert all(f"[E{i:02}]" in out.text for i in range(48)) and len(out.doc_ids) == 48
+
+
+def test_every_event_tied_for_first_is_shown_whatever_the_limit():
+    result = _events([5, 9, 5, 5])
+    for rows in (result, [*result[:2], {"events": result[2]["events"][::-1]}]):  # in either order from TigerGraph
+        tools = Tools(_ResultTG(rows))
+        out = tools.t_find_events(Trace(tools.tg, "q1", "run"), year=2024, sort_by="nations", limit=1)
+        assert out.doc_ids == ["E00", "E02", "E03"] and "lowest nations = 5 (3 event(s))" in out.text
+
+
+def test_a_medal_table_names_every_nation():
+    groups = {f"N{i:02}": [f"E{i:02}|gold"] for i in range(45)}
+    tools = Tools(_ResultTG([{"events_scanned": 45}, {"groups": groups}, {"names": {}}, {"events": []}]))
+    out = tools.t_medal_table(Trace(tools.tg, "q1", "run"), year=2024)
+    assert all(f"{noc}: 1" in out.text for noc in groups)

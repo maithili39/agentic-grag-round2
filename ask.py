@@ -12,11 +12,11 @@ import argparse
 import json
 from datetime import UTC, datetime
 
-from agentic.agent.agent import Agent
+from agentic.agent.agent import Agent, NoAnswer
 from agentic.agent.tools import Tools
 from agentic.config import LOG_DIR
 from agentic.llm import LLM
-from agentic.tg.client import TG
+from agentic.tg.client import TG, TigerGraphUnavailable
 
 DIM, BOLD, CYAN, GREEN, YELLOW, RESET = "\033[2m", "\033[1m", "\033[36m", "\033[32m", "\033[33m", "\033[0m"
 
@@ -49,7 +49,10 @@ def main() -> None:
     run_id = "ask-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     agent = Agent(tg, LLM(), Tools(tg), run_id)
     print(f"{BOLD}Q:{RESET} {args.question}\n")
-    record = agent.answer("ask", args.question, observer=show)
+    try:
+        record = agent.answer("ask", args.question, observer=show)
+    except (NoAnswer, TigerGraphUnavailable) as exc:
+        raise SystemExit(f"\nNot answered, try again: {exc}") from None
     print(f"\n{GREEN}{BOLD}{record['status']}{RESET}: {record['answer']}")
     print(f"{DIM}{record['explanation']}{RESET}")
     print(f"citations: {', '.join(record['citations']) or '-'}")

@@ -17,8 +17,14 @@ from pathlib import Path
 from typing import Any
 
 import pyTigerGraph as tg
+import requests
 
 from agentic.config import TigerGraphSettings
+
+
+class TigerGraphUnavailable(RuntimeError):
+    """TigerGraph could not be reached. It says nothing about the corpus, so it stops the
+    question instead of reading as an empty result."""
 
 
 def now_iso() -> str:
@@ -81,6 +87,8 @@ class TG:
             result = self.conn.runInstalledQuery(name, params, timeout=timeout_ms)
         except Exception as exc:  # recorded, then re-raised for the tool to report
             status, error, result = "error", f"{type(exc).__name__}: {exc}"[:500], []
+            if isinstance(exc, (requests.ConnectionError, requests.Timeout, ConnectionError, TimeoutError)):
+                raise TigerGraphUnavailable(error) from exc
             raise
         finally:
             ms = round((time.perf_counter() - started) * 1000, 1)

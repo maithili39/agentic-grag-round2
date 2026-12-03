@@ -8,7 +8,8 @@ Writes, next to the answers file:
                                         whether the code had uncommitted changes, questions-file hash
   metrics.json                          summary of every answer file in that directory
 
-Resumable: a rerun skips questions already in the answers file unless --fresh.
+Resumable: a rerun skips questions already in the answers file unless --fresh. It
+refuses to add to answers made by other code, settings or questions.
 --release (the submission runs) refuses uncommitted code and partial sets, so the
 recorded commit is the code that produced the answers.
 """
@@ -69,6 +70,19 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# What must be the same for two runs to share one answers file.
+SAME = ("questions_sha256", "git_commit", "git_dirty", "provider", "model", "temperature", "seed",
+        "reasoning_effort", "max_output_tokens", "evidence_chars", "result_chars")
+
+
+def cannot_resume(previous: list[dict], run: dict) -> str:
+    """Why this run may not add to the answers of the previous ones ('' if it may)."""
+    if not previous:
+        return "the answers file has no run record"
+    changed = [k for k in SAME if previous[-1].get(k) != run.get(k)]
+    return f"{', '.join(changed)} changed since the last run" if changed else ""
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("questions", type=Path)
@@ -127,34 +141,47 @@ def main() -> None:
            "provider": s.provider, "model": s.model, "temperature": s.temperature, "seed": s.seed,
            "reasoning_effort": s.reasoning_effort, "max_output_tokens": s.max_output_tokens,
            "price_input_per_m": s.price_input_per_m, "price_output_per_m": s.price_output_per_m,
+           "evidence_chars": budget.evidence_chars, "result_chars": budget.result_chars,
            "tigergraph": {"host": tg.settings.host, "graph": tg.settings.graph}}
+    why = cannot_resume(manifest["runs"], run) if done else ""
+    if why:
+        print(f"not resuming: {why}. Use --fresh to answer every question again.", flush=True)
+        return 2
     print(f"{run_id}: {len(todo)} question(s) to answer, {len(done)} already done", flush=True)
-
+    manifest["runs"].append(run)
     wall = time.perf_counter()
     stopped = False
+
+    def save() -> None:
+        """The run record, kept current so that a killed run leaves one."""
+        run["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+        run["dropped_params"] = sorted(llm.dropped)  # parameters the provider refused, so not sent
+        run["wall_clock_s"] = round(time.perf_counter() - wall, 1)
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+
+    save()
     with args.answers.open("a", encoding="utf-8") as out:
         for n, q in enumerate(todo, 1):
             try:
                 record = agent.answer(q["qid"], q["question"])
             except Exception as exc:  # stop cleanly; the next run resumes here
+                # Its tokens are in no answer, so the record keeps what happened.
+                run.setdefault("failed_attempts", []).append(
+                    {"qid": q["qid"], "error": f"{type(exc).__name__}: {str(exc)[:300]}"})
                 print(f"stopping at {q['qid']}: {type(exc).__name__}: {str(exc)[:300]}; "
                       f"rerun the same command to resume", flush=True)
                 stopped = True
                 break
             out.write(json.dumps(record, ensure_ascii=False) + "\n")
             out.flush()
+            save()
             steps = record["trace"]
             print(f"[{n}/{len(todo)}] {q['qid']} {record['status']:<13} "
                   f"{record['input_tokens'] + record['output_tokens']:>6} tok "
                   f"{record['latency_ms'] / 1000:>5.1f}s  tg={sum(1 for x in steps if x['tigergraph'])} "
                   f"| {str(record['answer'])[:90]}", flush=True)
 
-    run["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
-    run["dropped_params"] = sorted(llm.dropped)  # parameters the provider refused, so not sent
-    run["evidence_chars"] = budget.evidence_chars
-    run["wall_clock_s"] = round(time.perf_counter() - wall, 1)
-    manifest["runs"].append(run)
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    save()
     write_metrics(out_dir)
     print(f"wrote {args.answers} and {out_dir / 'metrics.json'}")
     if stopped:  # incomplete: a non-zero exit, so scripts do not treat the set as answered

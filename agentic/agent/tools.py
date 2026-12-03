@@ -19,8 +19,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from agentic.agent.trace import Trace
+from agentic.config import AgentBudget
 from agentic.text import FILLER, fold, query_words, words
-from agentic.tg.client import TG, now_iso
+from agentic.tg.client import TG, TigerGraphUnavailable, now_iso
 
 
 @dataclass
@@ -89,6 +90,8 @@ def _medals(e: dict) -> str:
     return " · ".join(parts) if parts else "no medallists stated"
 
 
+RESULT_CHARS = AgentBudget.from_env().result_chars  # what one result may hold before it is cut
+MAX_SHORT_GROUPS = 100  # medal-table groups after the first 25, listed as name and count
 INLINE_SOURCES = 6  # a single event's or athlete's records are short: show them whole
 
 
@@ -184,6 +187,14 @@ def _event_line(e: dict) -> str:
     return f"{line}\n    {linked}" if linked else line
 
 
+def _event_short(e: dict) -> str:
+    """An event in a long list: its name, nations figure and winner."""
+    gold = _medals({k: v for k, v in e.items() if k.startswith("gold")})
+    nations = f" | {e['nations']} nations" if _present(e.get("nations")) else ""
+    linked = " | has source records" if e.get("sources") else ""
+    return f"[{e['id']}] {_short_title(e.get('title', ''))}{nations} | {gold}{linked}"
+
+
 def unnest(args: dict, params: set[str]) -> dict:
     """Tool arguments as meant. The model sometimes nests a whole call's arguments
     in one of them (event={"event": ..., "sport": ..., "year": ...}); taken literally, that is an event named after a dict, which
@@ -238,6 +249,8 @@ class Tools:
             return ToolOutput(f"error: {exc}", status="error")
         except TypeError as exc:
             return ToolOutput(f"error: bad arguments for {name}: {exc}", status="error")
+        except TigerGraphUnavailable:
+            raise  # an outage is not an empty result
         except Exception as exc:  # a failed TigerGraph call is reported, never hidden
             return ToolOutput(f"error: {type(exc).__name__}: {str(exc)[:300]}", status="error")
 
@@ -291,7 +304,7 @@ class Tools:
     # ── Olympic events ───────────────────────────────────────────────────────
     def t_find_events(self, trace: Trace, sport=None, season=None, year=None, year_from=None,
                       year_to=None, event=None, noc=None, noc_medal="gold", sort_by=None,
-                      order="asc", limit=40) -> ToolOutput:
+                      order="asc", limit=60) -> ToolOutput:
         sp = self._sport(sport)
         y0, y1 = self._years(year, year_from, year_to)
         sort_by = (sort_by or "").lower()
@@ -302,7 +315,7 @@ class Tools:
                   "noc_medal": (noc_medal or "gold").lower(),
                   "sort_by": "" if sort_by == "year" else sort_by,
                   "ascending": str(order).lower() != "desc", "lim": 60}
-        shown_max = min(_int(limit) or 40, 60)
+        shown_max = min(_int(limit) or 60, 60)
         call = trace.tg_query("find_events", "find_events", params)
         events = _rows(call.result, "events")
         matched = _val(call.result, "matched", 0)
@@ -314,6 +327,7 @@ class Tools:
         def extra(e):  # words in the event's name beyond those asked for
             return len(str(e.get("words", "")).split()) - n_words if n_words else 0
         if key:
+            events.sort(key=lambda e: e["id"])  # ties in a fixed order: TigerGraph returns them in any
             events.sort(key=lambda e: (e.get(key, -1), e.get("year", 0)), reverse=not params["ascending"])
         else:
             # Exact names first: an event before the relay over the same distance.
@@ -321,6 +335,8 @@ class Tools:
         near = [e for e in events if extra(e) > 0] if n_words and not key else []
         if near and len(near) < len(events):
             events = [e for e in events if extra(e) == 0]
+        if key:  # every event tied for first is shown, whatever the limit
+            shown_max = max(shown_max, sum(e.get(key) == events[0].get(key) for e in events))
         events = events[:shown_max]
         head = f"{matched} event(s) matched {self._describe(params)}"
         if key:
@@ -342,6 +358,10 @@ class Tools:
             lines = [head, _event_line({**events[0], "sources": []})] + [x for x in (block, linked) if x]
         else:
             lines = [head] + [_event_line(e) for e in events]
+            if sum(len(x) + 1 for x in lines) > RESULT_CHARS:
+                # A list too long to fit would lose its last events: keep every event, with less on each.
+                lines = [head + "; short form, so that every event fits (narrow the call for venue, date, "
+                                "silver, bronze and source records)"] + [_event_short(e) for e in events]
         if near and events and extra(events[0]) == 0:
             lines.append("Not shown, longer names that also contain these words: " + "; ".join(
                 sorted({f"{e.get('event_name')} ({e.get('year')})" for e in near})[:15]))
@@ -442,10 +462,12 @@ class Tools:
                  f"won at least one" + (f"; {len(kept)} have {min_count} or more" if min_count > 1 else "")]
         top = len(kept[0][1]) if kept else 0
         cited: list[str] = []
+        # About 60 characters an event: when the first 8 groups' events would not fit, only the leaders' are listed.
+        detailed = 8 if sum(len(v) for _, v in kept[:8]) * 60 < RESULT_CHARS else 0
         for i, (k, keys) in enumerate(kept[:25]):
             label = names.get(k, k)
             entry = f"{label}: {len(keys)}"
-            if i < 8 or len(keys) == top:
+            if i < detailed or len(keys) == top:
                 items = []
                 for key in sorted(keys, key=lambda s: (events.get(s.split('|')[0], {}).get("year", 0), s)):
                     eid, colour = key.split("|")
@@ -456,7 +478,10 @@ class Tools:
                 entry += " — " + "; ".join(items)
             lines.append(entry)
         if len(kept) > 25:
-            lines.append(f"… {len(kept) - 25} more with fewer")
+            rest = kept[25:25 + MAX_SHORT_GROUPS]
+            lines.append("also: " + "; ".join(f"{names.get(k, k)}: {len(v)}" for k, v in rest))
+            if len(kept) > 25 + len(rest):
+                lines.append(f"… {len(kept) - 25 - len(rest)} more with no more than these")
         ties = [names.get(k, k) for k, v in kept if len(v) == top]
         lines.append(f"Most: {', '.join(ties)} with {top}" + (" (tie)" if len(ties) > 1 else ""))
         return ToolOutput("\n".join(lines), cited)
@@ -849,7 +874,7 @@ class Tools:
                                   f"text_search can still find records that name it differently", status="empty")
             return ToolOutput(f"no source records match words {words_ or '-'} published {date or '-'}",
                               status="empty")
-        ranked = sorted(records.values(), key=lambda r: r.get("published_utc", ""))
+        ranked = sorted(records.values(), key=lambda r: (r.get("published_utc", ""), r["id"]))
         if not scoped and len(ranked) > 10:  # an unscoped word search: keep the best matches
             keep = {r["id"] for r in sorted(ranked, key=lambda r: -int(r.get("thits", 0)))[:10]}
             ranked = [r for r in ranked if r["id"] in keep]
@@ -890,8 +915,9 @@ class Tools:
                     others |= {r["id"]: r for r in _rows(call.result, "records") if r["id"] not in records}
                 if others:
                     lines.append(f"{len(others)} other record(s) about the same event(s), not naming the athlete:")
-                    lines += [show(r) for r in sorted(others.values(), key=lambda r: r.get("published_utc", ""))]
-                    cited += others
+                    rest = sorted(others.values(), key=lambda r: (r.get("published_utc", ""), r["id"]))
+                    lines += [show(r) for r in rest]
+                    cited += [r["id"] for r in rest]
             at = 1
             for eid in targets:
                 block, resolved_ids = self._resolution_block(trace, "source_records", eid, subject)
@@ -906,7 +932,7 @@ class Tools:
         """An event's claims (from its article and its source records), read from TigerGraph."""
         call = trace.tg_query(tool, "event_claims", {"event_id": str(event_id), "attribute": ""})
         ev = (_rows(call.result, "event") or [{}])[0]
-        claims = _rows(call.result, "claims")
+        claims = sorted(_rows(call.result, "claims"), key=lambda c: c["id"])  # a fixed order, so ties resolve the same way
         for c in claims:
             c["tier"] = int(c.get("tier") or 0)
             c["event_id"] = str(event_id)  # event-level facts are resolved for the event asked about
