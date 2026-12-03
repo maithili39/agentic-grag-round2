@@ -106,8 +106,7 @@ rules of evidence run once, in the graph, and every question reads the result.
   nation a result is credited to. Every claim must quote the record: its quote must
   be the record's own words (one passage, or up to three in order, which is how
   one item of a list is quoted), and its number or time must appear in the quote.
-  A claim that fails is dropped and reported (5 of the 138 extracted: counts
-  inferred from listed names, and a date range read as a start time). Extractions are cached in
+  A claim that fails is dropped and reported. Extractions are cached in
   `claims_cache.jsonl`, keyed by the record's text and the prompt version. Event
   articles add their infobox facts as final-record claims, in code.
 - **Resolution** (`evidence.py`). Claims are grouped by fact (event, attribute,
@@ -116,10 +115,10 @@ rules of evidence run once, in the graph, and every question reads the result.
   provisional or unofficial sources state is *unconfirmed*. Every other claim gets
   the reasons it differs: lower authority; superseded; published after the decision
   took effect (later publication is not authority); replaced (a record says what
-  it replaces); repeats an earlier record's value; a different population (42
-  registered entries vs 40 competitors). `as_of` resolves with only what was
+  it replaces); repeats an earlier record's value; a different population
+  (entries registered, not athletes who competed). `as_of` resolves with only what was
   published, and in effect, at a given time.
-- **In TigerGraph**: `Claim` vertices (218), `ASSERTS` from the record or article,
+- **In TigerGraph**: `Claim` vertices (206), `ASSERTS` from the record or article,
   `CLAIM_OF` to the event, and `SUPERSEDES` (with its reason), `REPEATS` and
   `CONFIRMS` between claims. The `event_claims` query returns an event's claims
   and their edges; the `evidence` tool resolves them and shows each fact's accepted
@@ -171,15 +170,18 @@ model reads results, it does not compute them.
 - **Hybrid text search.** `text_search` fuses the whole-word ranking with
   TigerGraph vector search by reciprocal rank, so a paraphrase still finds the
   passage; a kind filter with no passage holding every word is widened to all kinds.
+  When at most ten documents hold every word, all of them are shown, so a rare name is
+  never crowded out by passages that are only similar.
 - **Linked evidence travels with results.** A single event or athlete result shows
   the source records linked to it in the graph, in full (oldest first, citable),
   so a record about an event is never invisible to a question about that event.
   For an LA 2028 event, `find_events` (one event), `read_document` and
   `source_records` also carry its *Resolved evidence*: each fact its sources
   dispute or no record establishes, with the accepted value and why every other
-  claim differs (for an athlete, the facts about that athlete). The agent asked for
-  `evidence` by name in 7 of 35 source questions; now the resolution is in front of
-  it whenever it looks at the event.
+  claim differs (for an athlete, the facts about that athlete). A search by athlete also
+  returns the event's other records: one can bear on a result without naming the athlete.
+- **Year filters say what they left out**, so a history cut to some years is never read
+  as the whole one.
 - **Arguments as meant.** A call whose arguments the model nested inside one of them
   (`event={"event": ..., "sport": ..., "year": ...}`) is unpacked rather than
   matched literally, which found nothing and read as "not in the corpus".
@@ -207,15 +209,13 @@ model reads results, it does not compute them.
    A call identical to an earlier one in the same question is answered from that
    result (a `repeat_call` step) rather than queried again. The final answer
    names each source that disagrees and why (`SOURCES`, appended to the answer).
-5. **Status check.** The model writes the right content under the wrong status
-   ("no official duration was recorded", or "budget: not stated; gross: $11.3
-   million", marked answered). Every answered or partial draft gets one small
+5. **Status check.** The model sometimes writes the right content under the wrong
+   status: it says a figure is not recorded, and marks the question answered. Every answered or partial draft gets one small
    model call that judges only what the draft says: it gives the value asked for,
    a definite yes/no about what a source shows, part of what was asked (which the
    draft itself must say is missing: the check never judges completeness from its
-   own knowledge), or nothing established. It first ran only beside a fact the
-   evidence layer left open, which exists only for the LA 2028 records, so a figure
-   an ordinary article lacks was never checked. Code sets `not_in_corpus` (keeping the draft in
+   own knowledge), or nothing established. A figure the model worked out itself because
+   no document states it counts as nothing established. Code sets `not_in_corpus` (keeping the draft in
    the explanation as what the corpus contains) or `partial`. A `status_check` step.
 6. **Answer check.** A deterministic, question-agnostic step keeps only citations some
    tool returned, and turns an "answered" with no evidence at all into
@@ -237,11 +237,12 @@ names no event, athlete or answer.
 - `agentic/tg/client.py` writes the TigerGraph query log from the same call that
   produces the trace step, with the run id, question id and step number, so the
   two cannot disagree.
-- `metrics.json` is computed from the answer files only (plus the judge file for
-  public accuracy); its definitions are written into it.
+- `metrics.json` is computed from the answer files, the prices each run recorded, and the
+  judge file for public accuracy; its definitions are written into it.
 - Each run records its git commit, whether any code was uncommitted, the settings
   and the questions file's hash; `--release` refuses uncommitted code and partial
   sets, so the recorded commit is the code that produced the answers.
+- `agentic/tg/server_log.py` copies TigerGraph's own log of the runs' queries beside ours.
 - `agentic/eval/validate.py` checks a submission against every rule of the brief
   without calling TigerGraph or the LLM; `agentic/eval/reproduce.py` answers
   submitted questions again and compares status, answer, citations and the
@@ -255,8 +256,7 @@ endpoint, temperature 0, reasoning effort low, 8,000 output tokens (Gemini count
 its thinking against the cap). Groq `openai/gpt-oss-120b` through its own client is
 the documented fallback. A parameter the provider refuses is dropped and recorded
 in the run manifest; Gemini refuses `seed`, so its answers are close to, not
-exactly, repeatable. How the model and settings were chosen (public and dev, three
-models; low vs medium effort; 12k vs 24k evidence) is in the README's evaluation section.
+exactly, repeatable. How the model was chosen is in the README's evaluation section.
 Tool requests are function calls (`query_graph`); the final answer is labelled
 plain text. Tool output per call is a setting (`AGENT_EVIDENCE_CHARS`, 12,000
 characters). The grader has its own
