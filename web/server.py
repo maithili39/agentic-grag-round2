@@ -7,12 +7,16 @@
     GET  /api/status         the model, and whether TigerGraph answers
     POST /api/ask            {"question": "..."}: one JSON line per step, then the answer
 
-It listens on this machine only and answers one question at a time. The API key stays
-in .env: the page never receives it, and errors are stripped of anything like one.
+It listens on this machine only and answers one question at a time; others wait their
+turn. The API key stays in .env: the page never receives it, and errors are stripped of
+anything like one. web/share.sh gives it a public link: then every request needs the
+access code in that link (WEB_ACCESS_CODE), and WEB_DAILY_QUESTIONS caps the day's cost.
 """
 from __future__ import annotations
 
+import hmac
 import json
+import os
 import re
 import socket
 import sys
@@ -28,7 +32,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agentic.agent.agent import Agent, NoAnswer  # noqa: E402
+from agentic.agent.agent import Agent, NoAnswer, with_sources  # noqa: E402
 from agentic.agent.tools import Tools  # noqa: E402
 from agentic.config import CORPUS, LOG_DIR, LLMSettings, TigerGraphSettings  # noqa: E402
 from agentic.llm import LLM  # noqa: E402
@@ -40,7 +44,34 @@ SUBMISSION = ROOT / "submission"
 MAX_QUESTION = 1000
 HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}", "localhost:5173", "127.0.0.1:5173"}  # 5173: npm run dev
 _KEY = re.compile(r"(AQ\.|AIza|gsk_)[A-Za-z0-9_.-]+")
+ACCESS = os.getenv("WEB_ACCESS_CODE", "")
+DAILY = int(os.getenv("WEB_DAILY_QUESTIONS", "60"))
+MAX_WAITING = 5
 _busy = threading.Lock()
+_waiting = threading.Semaphore(MAX_WAITING)
+_count_lock = threading.Lock()
+_asked = {"day": "", "n": 0}
+
+
+def within_daily_limit() -> bool:
+    """Counts a question against the day's limit; a page on this machine only has none."""
+    if not ACCESS:
+        return True
+    today = datetime.now(UTC).date().isoformat()
+    with _count_lock:
+        if _asked["day"] != today:
+            _asked.update(day=today, n=0)
+        _asked["n"] += 1
+        return _asked["n"] <= DAILY
+
+
+class WebAgent(Agent):
+    """The same agent, which also shows its answer before the last check of its status."""
+    draft = staticmethod(lambda text: None)
+
+    def _status_check(self, question, final, rounds, trace):
+        self.draft(with_sources(final.get("answer"), final.get("sources", "")))
+        return super()._status_check(question, final, rounds, trace)
 
 
 def rows(path: Path) -> list[dict]:
@@ -87,13 +118,16 @@ def agent_parts() -> tuple[TG, LLM]:
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"  # the answer stream ends when the connection closes
+    timeout = 60  # a stalled connection is dropped
 
     def log_message(self, fmt, *args):
         pass
 
     def allowed(self) -> bool:
-        """Only this machine's own pages: another website open in the browser must not be
-        able to ask questions here."""
+        """With a public link, whoever has its code. Without one, only this machine's own
+        pages: another website open in the browser must not be able to ask questions here."""
+        if ACCESS:
+            return hmac.compare_digest(self.headers.get("X-Access-Code", "").encode(), ACCESS.encode())
         origin = self.headers.get("Origin")
         return self.headers.get("Host") in HOSTS and (not origin or urlparse(origin).netloc in HOSTS)
 
@@ -109,9 +143,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send(code, json.dumps(data, ensure_ascii=False).encode())
 
     def do_GET(self):  # noqa: N802 (the base class's name)
-        if not self.allowed():
-            return self.json({"error": "Open this page from this computer."}, 403)
         url = urlparse(self.path)
+        if not url.path.startswith("/api/"):
+            return self.static(url.path)
+        if not self.allowed():
+            return self.refuse()
         if url.path == "/api/results":
             return self.json(results())
         if url.path == "/api/doc":
@@ -128,7 +164,10 @@ class Handler(BaseHTTPRequestHandler):
                 up = False
             return self.json({"model": s.model, "provider": s.provider, "tigergraph": up, "busy": _busy.locked(),
                               "price_in": s.price_input_per_m, "price_out": s.price_output_per_m})
-        return self.static(url.path)
+        return self.json({"error": "Not found."}, 404)
+
+    def refuse(self) -> None:
+        self.json({"error": "This page needs its access code." if ACCESS else "Open this page from this computer."}, 401)
 
     def static(self, path: str) -> None:
         file = (DIST / path.lstrip("/")).resolve()
@@ -144,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802
         if not self.allowed():
-            return self.json({"error": "Open this page from this computer."}, 403)
+            return self.refuse()
         if urlparse(self.path).path != "/api/ask" or "application/json" not in self.headers.get("Content-Type", ""):
             return self.json({"error": "Not found."}, 404)
         try:
@@ -154,12 +193,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"error": "The question could not be read."}, 400)
         if not question or len(question) > MAX_QUESTION:
             return self.json({"error": f"Write a question of up to {MAX_QUESTION} characters."}, 400)
-        if not _busy.acquire(blocking=False):
-            return self.json({"error": "Another question is being answered. Try again when it finishes."}, 409)
+        if not _waiting.acquire(blocking=False):
+            return self.json({"error": "Several people are asking right now. Try again in a minute."}, 429)
         try:
+            if not within_daily_limit():
+                return self.json({"error": "Today's limit on questions has been reached. Try again tomorrow."}, 429)
             self.stream(question)
         finally:
-            _busy.release()
+            _waiting.release()
 
     def stream(self, question: str) -> None:
         self.send_response(200)
@@ -172,10 +213,17 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
 
         try:
+            while not _busy.acquire(timeout=2):
+                line("waiting", None)  # also notices a page that was closed meanwhile
+        except OSError:
+            return
+        try:
             tg, llm = agent_parts()
             run_id = "web-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
             # A closed page makes line() fail, which stops the question and its cost.
-            record = Agent(tg, llm, Tools(tg), run_id).answer("web", question, observer=lambda s: line("step", slim(s)))
+            agent = WebAgent(tg, llm, Tools(tg), run_id)
+            agent.draft = lambda text: line("draft", text)
+            record = agent.answer("web", question, observer=lambda s: line("step", slim(s)))
             line("answer", {k: v for k, v in record.items() if k not in ("trace", "evidence_doc_ids")})
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             print("the page was closed; question stopped", flush=True)
@@ -183,16 +231,29 @@ class Handler(BaseHTTPRequestHandler):
             print(_KEY.sub("<key>", traceback.format_exc()), file=sys.stderr, flush=True)
             agent_parts.cache_clear()
             message = {
-                TigerGraphUnavailable: "TigerGraph isn't running. Start it with: docker start tg-round2",
-                NoAnswer: "The model didn't give a usable answer. Ask again.",
-            }.get(type(exc), f"The model service returned an error ({type(exc).__name__}). Wait a moment and ask again.")
+                TigerGraphUnavailable: "The database isn't available right now. Try again in a minute.",
+                NoAnswer: "No usable answer came back. Ask again.",
+            }.get(type(exc), "The model isn't available right now. Try again in a minute.")
             try:
                 line("error", message)
             except OSError:
                 pass
+        finally:
+            _busy.release()
+
+
+def warm_up() -> None:
+    """Load the clients and the search model now, not during the first question."""
+    try:
+        from agentic.ingest.vectors import embed_query
+        agent_parts()
+        embed_query("ready")
+    except Exception as exc:  # the results can still be read; a question will report it
+        print(f"not ready for questions: {type(exc).__name__}", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":
+    warm_up()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"Open http://localhost:{PORT}  (Ctrl+C to stop)", flush=True)
     try:

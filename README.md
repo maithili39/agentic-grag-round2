@@ -184,6 +184,8 @@ A local page to ask questions and watch each step, and to read the submitted ans
 ```
 
 It listens on this computer only, answers one question at a time, and the API key stays in `.env`.
+To share it, `bash web/share.sh` prints a public link protected by an access code. The link works while
+the script runs and needs [cloudflared](https://github.com/cloudflare/cloudflared).
 
 ## Evaluation
 

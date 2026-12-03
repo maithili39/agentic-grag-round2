@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { api } from "./api.js";
 import { Answer, STATUS, StatusBadge, Trace, TraceLegend } from "./parts.jsx";
 
 const STYLES = {
@@ -17,7 +18,7 @@ export default function Results({ onDoc }) {
   const [open, setOpen] = useState(null);
 
   useEffect(() => {
-    fetch("/api/results").then((r) => r.json()).then(setData).catch(() => setError("The results couldn't be loaded. Start the server with: .venv/bin/python web/server.py"));
+    api("/api/results").then((r) => r.json()).then(setData).catch(() => setError("The results couldn't be loaded. Reload the page."));
   }, []);
 
   const answers = data?.sets[set].answers || [];
@@ -45,8 +46,8 @@ export default function Results({ onDoc }) {
         <section className="summary" aria-label="Summary">
           <div className="hero">
             {m.accuracy_pct != null
-              ? <><div className="figure">{m.accuracy_pct}%</div><p>of the facts right, by our own grading against the published answers</p></>
-              : <><div className="figure small">Not scored yet</div><p>The organisers score these answers with their own key</p></>}
+              ? <><div className="figure">{m.accuracy_pct}%</div><p>of the facts right (self-graded)</p></>
+              : <><div className="figure">{m.answered}</div><p>answered, {m.partial_answers} partly answered, {m.not_in_corpus_answers} not in the corpus</p></>}
           </div>
           <dl className="tiles">
             <Tile label="Typical time" value={`${(m.latency_ms_p50 / 1000).toFixed(1)} s`} />
