@@ -1,6 +1,6 @@
 """Ask one question and watch the agent work, step by step.
 
-    .venv/bin/python ask.py "Which nation won the most rowing golds at the 2024 Summer Olympics?"
+    .venv/bin/python ask.py "<your question>"
     .venv/bin/python ask.py --json "..."      # also print the full answer record
 
 Uses the same agent, tools and TigerGraph queries as run.sh. Its TigerGraph

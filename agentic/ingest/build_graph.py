@@ -290,7 +290,7 @@ def office_title(block: dict[str, str]) -> str:
 
 
 def office_key(title: str) -> str:
-    """"69th and 71st Governor of North Carolina" -> "governor of north carolina"."""
+    """An office title without its ordinals, folded: "2nd and 4th Mayor of X" -> "mayor of x"."""
     return " ".join(_ORDINAL.sub(" ", fold(title)).split())
 
 
@@ -413,7 +413,7 @@ def link_sources(g: Graph, sources: list[tuple[dict, dict]], athletes_by_games: 
                 # Events sharing a venue and a name: a distinctive sport word decides.
                 named = [e for e in named if distinctive_sport_word(e)] or named
             if len(named) > 1:
-                # Prefer the most specific name: "men's 10,000 metres" over a
+                # Prefer the most specific name: a full event name over a
                 # shorter name that is a prefix of it.
                 longest = max(len(words(e["event_name"])) for e in named)
                 named = [e for e in named if len(words(e["event_name"])) == longest]

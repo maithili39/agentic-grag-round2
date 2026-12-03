@@ -4,8 +4,8 @@ Claims (agentic/ingest/claims.py) are grouped by fact: the same event, the same
 attribute and the same subject ("men's 100 metres / result_place / <athlete>"). In each group:
 
     accepted    the claim of highest tier; among equals, the one effective last.
-                If it says the fact is not established ("no official duration
-                was recorded"), the fact is not established, whatever lower
+                If it says the fact is not established (an official
+                "not recorded"), the fact is not established, whatever lower
                 sources claim; if only provisional or unofficial sources state
                 it, it is unconfirmed.
     confirms    another claim with the same value.
@@ -72,8 +72,8 @@ def subject_key(subject) -> str:
     return " ".join(words(subject or ""))
 
 
-# One value per event: records name the subject differently ("equipment pause",
-# "equipment hold-up", "the women's omnium"), so the subject is not part of the fact.
+# One value per event: records name the subject differently (the
+# same incident or event under several names), so the subject is not part of the fact.
 EVENT_LEVEL = {"venue", "scheduled_start", "actual_start", "competitors", "registered_entries", "nations",
                "incident_duration", "incident_occurred"}
 # Facts about a person, not an event: the same across every event the record is about.

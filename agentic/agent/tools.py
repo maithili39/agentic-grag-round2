@@ -186,8 +186,7 @@ def _event_line(e: dict) -> str:
 
 def unnest(args: dict, params: set[str]) -> dict:
     """Tool arguments as meant. The model sometimes nests a whole call's arguments
-    in one of them (event={"event": "women's triple jump", "sport": "Athletics",
-    "year": 2028}); taken literally, that is an event named after a dict, which
+    in one of them (event={"event": ..., "sport": ..., "year": ...}); taken literally, that is an event named after a dict, which
     matches nothing and reads as "not in the corpus". A dict value whose keys are
     this tool's parameters is lifted into the call (keys given at the top level
     win); empty values are dropped."""
@@ -317,7 +316,7 @@ class Tools:
         if key:
             events.sort(key=lambda e: (e.get(key, -1), e.get("year", 0)), reverse=not params["ascending"])
         else:
-            # Exact names first: "men's 400 metres" before "men's 4 x 400 metres relay".
+            # Exact names first: an event before the relay over the same distance.
             events.sort(key=lambda e: (extra(e) > 0, e.get("year", 0), e.get("title", "")))
         near = [e for e in events if extra(e) > 0] if n_words and not key else []
         if near and len(near) < len(events):
@@ -373,8 +372,8 @@ class Tools:
     def _resolve_events(self, trace: Trace, tool: str, sport=None, season=None, year=None,
                         event=None) -> list[dict]:
         """Events named by sport, Games and event name, best name match first."""
-        # The model often writes the Games into the name ("women's triple jump
-        # 2028 Summer"); read a year and season from it when not given apart.
+        # The model often writes the Games into the event's
+        # name; read a year and season from it when not given apart.
         if year in (None, "") and event:
             m = re.search(r"\b(1[89]\d\d|20\d\d)\b", str(event))
             year = m.group(1) if m else None
@@ -708,8 +707,9 @@ class Tools:
         the words they contain as whole words (`text_search`), and passages by
         embedding similarity to the same words (`vector_search`). They are fused
         by reciprocal rank (score = sum of 1 / (60 + rank)), so a passage that
-        paraphrases the question ("42 shooters" for "42 competitors") still
-        surfaces, and exact names still win. A `kind` filter that hides every
+        paraphrases the question still surfaces, and exact names still win. When only
+        a few documents contain every word, all of them are shown: one was dropped
+        for passages that are merely similar, with nothing to say it existed. A `kind` filter that hides every
         word match is dropped for both rankings, and the result says so.
         """
         folded = self._search_words(terms)
@@ -755,10 +755,16 @@ class Tools:
             for rank, d in enumerate(ranking):
                 fused[d] += 1.0 / (60 + rank)
         top = sorted(fused, key=lambda d: (-fused[d], d))[:_int(limit) or 6]
+        full = [d for d in lexical if best[d][0] == len(folded)]
+        if len(full) <= FULL_MATCHES_SHOWN:
+            top += [d for d in full if d not in top]
         if not top:
             return ToolOutput(f"nothing matches {folded}{note}", status="empty")
         lines = [f"{len(lexical)} document(s) contain some of {folded} as whole words{note}; "
                  f"ranked together with vector similarity (best first)"]
+        hidden = len([d for d in full if d not in top])
+        if hidden:
+            lines.append(f"{hidden} more document(s) contain every word; add a distinctive word to see them")
         for d in top:
             if d in best and best[d][0] > 0:
                 whole, _, c = best[d]
@@ -1147,6 +1153,10 @@ def _window_score(text: str, terms: list[str], size: int = 500) -> tuple[int, in
         inside = {t for pos, t in hits if start - size // 3 <= pos < start + 2 * size // 3}
         best = max(best, (len(inside), int(start > box_end), start))
     return best
+
+
+# A search whose every word is in at most this many documents lists all of them.
+FULL_MATCHES_SHOWN = 10
 
 
 def _best_window(text: str, terms: list[str], size: int = 500) -> str:
