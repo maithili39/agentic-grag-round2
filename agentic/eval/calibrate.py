@@ -1,8 +1,8 @@
-"""How far the grader is from hand labels.
+"""How far the grader is from labels written by an AI assistant.
 
     python -m agentic.eval.calibrate runs/dev/judge_public.jsonl [eval/calibration_public.jsonl]
 
-The grader is trusted only if it agrees with careful hand grading: reports the
+The grader is trusted only if it agrees with a careful separate grading: reports the
 mean absolute difference, how many questions are within 0.1 and 0.25, and every
 question where they differ by more than 0.1.
 """

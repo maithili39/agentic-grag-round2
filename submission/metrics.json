@@ -22,7 +22,7 @@
   "public": {
     "questions": 50,
     "accuracy_pct": 99.6,
-    "accuracy_method": "Fact-by-fact grader (agentic/eval/grade.py). Status in code: a not_in_corpus reference scores 1 only if the system declined, and declining an answerable question scores 0. Structured references: the LLM (gpt-oss-120b, temperature 0) only extracts the answer into the reference's JSON shape without seeing the reference; code compares item by item. Free-text references: hand-written atomic facts (eval/public_meta.jsonl), each marked stated/absent/contradicted by the LLM, with every number in a stated fact required to appear in the answer. score = max(0, (correct - 0.5 x wrong extra items) / facts). Calibrated against hand labels in eval/calibration_public.jsonl.",
+    "accuracy_method": "Fact-by-fact grader (agentic/eval/grade.py). Status in code: a not_in_corpus reference scores 1 only if the system declined, and declining an answerable question scores 0. Structured references: the LLM (gpt-oss-120b, temperature 0) only extracts the answer into the reference's JSON shape without seeing the reference; code compares item by item. Free-text references: atomic facts written in advance by an AI assistant (eval/public_meta.jsonl), each marked stated/absent/contradicted by the LLM, with every number in a stated fact required to appear in the answer. score = max(0, (correct - 0.5 x wrong extra items) / facts). Calibrated against labels written by an AI assistant, not yet reviewed by a person (eval/calibration_public.jsonl).",
     "answered": 45,
     "partial_answers": 1,
     "not_in_corpus_answers": 4,

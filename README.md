@@ -2,7 +2,7 @@
 
 An agent that answers questions over a 3,530-document corpus by planning its own
 TigerGraph queries, weighing sources that disagree, and saying plainly what the
-corpus cannot establish. Every answer comes with its citations and a full trace:
+corpus cannot establish. Answers cite the documents that support them, and each has a full trace:
 each LLM call with its tokens, each TigerGraph query with its parameters, rows and
 time.
 
@@ -21,7 +21,7 @@ Design in detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Numbers: [Result
 | Architecture: documents to graph, tools, how the agent decides | [below](#architecture) |
 | Answers to the public and hidden questions | [answers_public.jsonl](submission/answers_public.jsonl), [answers_hidden.jsonl](submission/answers_hidden.jsonl) |
 | Summary of both runs | [metrics.json](submission/metrics.json) |
-| Code that produced both answer files | git tag `round2-final`; each run's commit and settings are in [run_public.json](submission/logs/run_public.json) and [run_hidden.json](submission/logs/run_hidden.json) |
+| Code that produced both answer files | git tag `round2-final`, whose history holds the exact commit; each run's commit and settings are in [run_public.json](submission/logs/run_public.json) and [run_hidden.json](submission/logs/run_hidden.json) |
 | TigerGraph query log | `submission/logs/tigergraph_query_log_*.jsonl` (ours, matching the traces) and `tigergraph_restpp_*.log` (TigerGraph's own) |
 | Vertex and edge counts | [graph_counts.json](submission/graph_counts.json) |
 
@@ -110,14 +110,15 @@ does not compute them.
 1. **Plan** — one LLM call reads the question and requests every tool call it needs (up to five, run together).
 2. **Act** — each call runs installed queries on TigerGraph; each query is a trace step and a query-log line.
 3. **Evaluate** — the model reads the results and either asks for more (retry with other words, read an article, fetch the sources behind a result) or answers. An LA 2028 event's results carry its *Resolved evidence*: for each disputed fact, the accepted value and why every other source differs. A call repeated within the question is answered from its earlier result (`repeat_call` step), not queried again.
-4. **Stop** — when the evidence answers the question; at most five LLM calls (plus up to four retries of a rejected generation, tokens counted), the last must answer; an answer before any query is refused. The answer names each disagreeing source and why it differs (`SOURCES`, appended to the answer).
+4. **Stop** — when the evidence answers the question; at most five LLM calls before the status check (plus up to four retries of a rejected generation, tokens counted), the last must answer; an answer before any query is refused. The answer names each disagreeing source and why it differs (`SOURCES`, appended to the answer).
 5. **Status check** — every answered or partial draft gets one small model call (about 550 tokens) on what the draft gives: the value asked for, a definite yes/no, part of it, or nothing established; code sets `not_in_corpus` or `partial` from that (`status_check` step).
 6. **Answer check** — a deterministic step keeps only citations a tool returned and refuses "answered" with no evidence.
 
 The prompt carries general rules of evidence from the brief (official decisions
 outrank provisional and unofficial reports; later publication of old data does not
 win; apply effective times; keep registrations, starters and estimates apart;
-missing evidence is not evidence of absence). It names no event, athlete or answer.
+missing evidence is not evidence of absence). It contains no answer and names no athlete or
+event; two document ids show the model how to write a citation.
 
 ---
 
@@ -184,17 +185,18 @@ is sent to the LLM or embedded.
   - For structured references, the LLM only *extracts* the answer into the reference's JSON
     shape, without seeing the reference. Code compares item by item and charges half a fact
     per wrong extra item.
-  - Free-text references are split into hand-written atomic facts
+  - Free-text references are split into atomic facts, written in advance by an AI assistant
     ([eval/public_meta.jsonl](eval/public_meta.jsonl)) that the LLM marks stated, absent or
     contradicted. Every number in a "stated" fact must appear in the answer.
-- **Calibration**: the grader was checked against hand labels of every public answer
+- **Calibration**: the grader was checked against labels of every public answer, written
+  by an AI assistant and not yet reviewed by a person
   ([eval/calibration_public.jsonl](eval/calibration_public.jsonl)).
-- **Development questions**: besides the public 50, about 120 questions we wrote or generated
-  from the corpus were used during development. They are in earlier commits, not in this
+- **Development questions**: besides the public 50, about 120 questions written by an AI assistant
+  or generated from the corpus were used during development. They are in earlier commits, not in this
   version. Failures on both were studied and fixed, so scores on them are optimistic for new
   questions.
-- **Model**, chosen on the public set and a 69-question development set with the same code
-  (one run each, so a point or two is noise):
+- **Model**, chosen on the public set and a 69-question development set (one run each, so a point or
+  two is noise). The Gemini rows ran the same code; the Groq row ran a slightly earlier version:
 
   | | Public | Development |
   |---|---|---|
@@ -259,7 +261,7 @@ From [submission/metrics.json](submission/metrics.json), generated by `python -m
 | Run time (sum of latencies) | 610 s | 599 s |
 | Cost | $1.0398 ($0.02080 per question) | $1.0202 ($0.02040 per question) |
 
-Public accuracy: Fact-by-fact grader (agentic/eval/grade.py). Status in code: a not_in_corpus reference scores 1 only if the system declined, and declining an answerable question scores 0. Structured references: the LLM (gpt-oss-120b, temperature 0) only extracts the answer into the reference's JSON shape without seeing the reference; code compares item by item. Free-text references: hand-written atomic facts (eval/public_meta.jsonl), each marked stated/absent/contradicted by the LLM, with every number in a stated fact required to appear in the answer. score = max(0, (correct - 0.5 x wrong extra items) / facts). Calibrated against hand labels in eval/calibration_public.jsonl.
+Public accuracy: Fact-by-fact grader (agentic/eval/grade.py). Status in code: a not_in_corpus reference scores 1 only if the system declined, and declining an answerable question scores 0. Structured references: the LLM (gpt-oss-120b, temperature 0) only extracts the answer into the reference's JSON shape without seeing the reference; code compares item by item. Free-text references: atomic facts written in advance by an AI assistant (eval/public_meta.jsonl), each marked stated/absent/contradicted by the LLM, with every number in a stated fact required to appear in the answer. score = max(0, (correct - 0.5 x wrong extra items) / facts). Calibrated against labels written by an AI assistant, not yet reviewed by a person (eval/calibration_public.jsonl).
 Cost at gemini-4-hydrogen list price: $1.5 / $7.5 per million input / output tokens.
 <!-- results:end -->
 

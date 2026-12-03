@@ -203,7 +203,7 @@ model reads results, it does not compute them.
    a result) or replies with the final answer as labelled text: status, answer,
    explanation, citations.
 4. **Stop.** The model stops when the evidence answers the question. A hard cap of
-   five model calls bounds cost (plus up to four retries of a generation the
+   five model calls, before the status check, bounds cost (plus up to four retries of a generation the
    provider rejected, whose tokens are counted); on the last turn no function is
    offered, so it must answer. An answer written before any query is refused.
    A call identical to an earlier one in the same question is answered from that
@@ -227,7 +227,8 @@ publication of older data does not win; apply stated effective times and
 supersessions; keep registrations, starters, badges and estimates apart; missing
 evidence is not evidence of absence. The `evidence` tool applies the same rules
 per fact, so the model's job is to read the resolution and explain it. The prompt
-names no event, athlete or answer.
+contains no answer and names no athlete or event; two document ids show the model how
+to write a citation.
 
 ## 6. Traces, logs, metrics and the release checks
 
@@ -255,8 +256,9 @@ submitted runs use Gemini `gemini-4-hydrogen` through Google's OpenAI-compatible
 endpoint, temperature 0, reasoning effort low, 8,000 output tokens (Gemini counts
 its thinking against the cap). Groq `openai/gpt-oss-120b` through its own client is
 the documented fallback. A parameter the provider refuses is dropped and recorded
-in the run manifest; Gemini refuses `seed`, so its answers are close to, not
-exactly, repeatable. How the model was chosen is in the README's evaluation section.
+in the run manifest; Gemini refuses `seed`, so a repeated
+question gets the same facts but not always the same words, citations or sequence of
+graph queries. How the model was chosen is in the README's evaluation section.
 Tool requests are function calls (`query_graph`); the final answer is labelled
 plain text. Tool output per call is a setting (`AGENT_EVIDENCE_CHARS`, 12,000
 characters). The grader has its own

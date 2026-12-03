@@ -24,10 +24,11 @@ from agentic.eval.metrics import write_metrics
 METHOD = ("Fact-by-fact grader (agentic/eval/grade.py). Status in code: a not_in_corpus reference scores 1 "
           "only if the system declined, and declining an answerable question scores 0. Structured references: "
           "the LLM (gpt-oss-120b, temperature 0) only extracts the answer into the reference's JSON shape "
-          "without seeing the reference; code compares item by item. Free-text references: hand-written atomic "
-          "facts (eval/public_meta.jsonl), each marked stated/absent/contradicted by the LLM, with every number "
+          "without seeing the reference; code compares item by item. Free-text references: atomic facts "
+          "written in advance by an AI assistant (eval/public_meta.jsonl), each marked stated/absent/contradicted by the LLM, with every number "
           "in a stated fact required to appear in the answer. score = max(0, (correct - 0.5 x wrong extra "
-          "items) / facts). Calibrated against hand labels in eval/calibration_public.jsonl.")
+          "items) / facts). Calibrated against labels written by an AI assistant, not yet reviewed by a "
+          "person (eval/calibration_public.jsonl).")
 
 
 def load(path: Path) -> list[dict]:
