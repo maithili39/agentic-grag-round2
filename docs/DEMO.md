@@ -7,6 +7,7 @@ Rehearse it once end to end before the call.
 ## 0. Before the call (10 minutes ahead)
 
 ```bash
+# start Docker Desktop first, and turn off the PC's sleep: sleeping stops TigerGraph
 docker start tg-round2                       # or: docker compose up -d
 .venv/bin/python -m agentic.tg.wait          # waits until TigerGraph answers (about 2 minutes from cold)
 cat submission/graph_counts.json             # the counts the graph was loaded with
@@ -16,8 +17,21 @@ git describe --tags                          # the submission tag; the tree shou
 Have three terminals open: one for `ask.py`, one for `reproduce`, one with the
 README and `docs/ARCHITECTURE.md`.
 
-If the LLM provider rate-limits during the call, `ask.py` waits and retries on
-its own (every key in `GROQ_API_KEYS` is used in turn); say so rather than restart.
+If the LLM provider is briefly busy, `ask.py` waits and retries on its own; say so
+rather than restart. If Gemini stays unavailable (503 errors), answer live questions
+with the fallback model, and say that the submitted answers came from Gemini:
+
+```bash
+LLM_PROVIDER=groq LLM_MODEL=openai/gpt-oss-120b LLM_REASONING_EFFORT=medium LLM_MAX_OUTPUT_TOKENS=2000   .venv/bin/python ask.py "<the judge's question>"
+```
+
+Practice beforehand with questions like these (a source conflict, a trend, a missing
+figure, a list):
+
+- When did the LA 2028 men's triathlon final start, and why do some sources give another time?
+- How did the number of nations in the women's triple jump change across the Games in the corpus?
+- How much did the film Jo Jeeta Wohi Sikandar cost to make, and how much did it gross?
+- Which fencers won the same individual Olympic event at more than one Games?
 
 ## 1. Architecture (3 minutes)
 
@@ -65,10 +79,11 @@ status, citations and totals. Point out, as they appear:
 
 It answers each question again and prints whether the status, answer text,
 citations and the sequence of TigerGraph calls (with parameters) match the
-submitted record, with both answers side by side when they differ. The model
-runs at temperature 0 with a fixed seed: close to, but not exactly,
-deterministic, so a reworded sentence with the same facts is possible; the
-comparison shows exactly what differs.
+submitted record, with both answers side by side when they differ. The model runs at
+temperature 0, but Gemini accepts no fixed seed, so it is not exactly repeatable. Expect
+the same status and facts in different words. The documents cited and the sequence of
+graph calls can differ: the agent may reach the same answer by another route. Say so
+before running it.
 
 To open the submitted trace of a question:
 
@@ -92,4 +107,4 @@ grep '"qid": "r2-007"' submission/logs/tigergraph_query_log_hidden.jsonl
 | `TigerGraph is not up` | `docker start tg-round2`, then `agentic.tg.wait`; services take about 2 minutes |
 | Rate-limit waits in the trace | Normal on the free tier: the step records `rate_limit_wait_ms`; let it run |
 | `QuotaExhausted` | The day's tokens are used up on every key of the provider (`LLM_PROVIDER` in `.env`); add a key to its `..._API_KEYS`. Live questions may use another provider than the submission runs; say so, since the runs' manifest records theirs |
-| A changed answer in `reproduce` | Show the comparison line: status and graph calls usually still match; explain temperature 0 is near-deterministic |
+| A changed answer in `reproduce` | Show the comparison: the status and the facts should match. Wording, citations and the route through the graph can differ, because Gemini accepts no fixed seed |
