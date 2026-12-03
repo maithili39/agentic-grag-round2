@@ -1,13 +1,13 @@
 {
   "runs": [
     {
-      "run_id": "hidden-20261203T055047Z-4edf80",
-      "started_at": "2026-12-03T05:50:53+00:00",
+      "run_id": "hidden-20261203T150420Z-0b6678",
+      "started_at": "2026-12-03T15:04:28+00:00",
       "questions_file": "questions_hidden.jsonl",
       "questions_sha256": "305f7d98b3ab45af885441a4062076cc7f732eb55df0f975818da7d0a4b874bc",
       "questions": 50,
       "release": true,
-      "git_commit": "4e9a3d4d4c9dfaf5ccf683033bc800fd09d6a346",
+      "git_commit": "64dbc4fa451b8e545dc2fcf6dbe40a79e133633f",
       "git_dirty": false,
       "provider": "gemini",
       "model": "gemini-4-hydrogen",
@@ -17,16 +17,17 @@
       "max_output_tokens": 8000,
       "price_input_per_m": 1.5,
       "price_output_per_m": 7.5,
+      "evidence_chars": 12000,
+      "result_chars": 7000,
       "tigergraph": {
         "host": "http://localhost",
         "graph": "OlympicsR2"
       },
-      "finished_at": "2026-12-03T06:00:52+00:00",
+      "finished_at": "2026-12-03T15:14:32+00:00",
       "dropped_params": [
         "seed"
       ],
-      "evidence_chars": 12000,
-      "wall_clock_s": 599.0
+      "wall_clock_s": 604.9
     }
   ]
 }
