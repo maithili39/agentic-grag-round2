@@ -266,3 +266,27 @@ def test_every_document_with_the_words_is_shown_when_there_are_few():
     assert {f"W{i:02d}" for i in range(8)} <= set(_search(8).doc_ids)
     many = _search(40)  # a common word keeps the short ranked list and says there is more
     assert len(many.doc_ids) == 6 and "more document(s) contain every word" in many.text
+
+
+class _RecordsTG(_FakeTG):
+    """Two records about one event; only the first names the athlete."""
+
+    def query(self, name, params):
+        from agentic.tg.client import QueryCall
+        rows = [("R1", "The register lists Ann Example."), ("R2", "This feed carries one athlete per medal.")]
+        if params.get("athlete_words"):
+            rows = rows[:1]
+        result = [{"records": [{"v_id": i, "attributes": {"title": i, "body": body, "publisher": "P",
+                                                          "published_utc": i, "about": ["E1 = Event"]}}
+                               for i, body in rows]}] if name == "sources" else []
+        return QueryCall(name, params, result, len(rows), 1.0, "t")
+
+
+def test_records_for_an_athlete_include_the_events_records_that_do_not_name_them():
+    tools = Tools(_RecordsTG())
+    tools._resolution_block = lambda *a: ("", [])
+    out = tools.t_source_records(Trace(tools.tg, "q1", "run"), athlete="Ann Example")
+    assert "1 other record(s) about the same event(s)" in out.text and "one athlete per medal" in out.text
+    assert out.doc_ids == ["R1", "R2"]
+    event = tools.t_source_records(Trace(tools.tg, "q1", "run"), event_id="E1")
+    assert "other record(s)" not in event.text and event.doc_ids == ["R1", "R2"]
