@@ -1,0 +1,56 @@
+{
+  "hidden": {
+    "questions": 50,
+    "accuracy_pct": null,
+    "answered": 42,
+    "partial_answers": 2,
+    "not_in_corpus_answers": 6,
+    "input_tokens_total": 448359,
+    "output_tokens_total": 47312,
+    "tokens_per_question_avg": 9913.4,
+    "latency_ms_avg": 9594.0,
+    "latency_ms_p50": 9047.5,
+    "latency_ms_p95": 12548.5,
+    "llm_calls_per_question_avg": 3.04,
+    "tigergraph_queries_per_question_avg": 3.78,
+    "trace_steps_per_question_avg": 8.08,
+    "answers_with_tigergraph_step": 50,
+    "total_run_time_s": 479.7,
+    "cost_usd_total": 1.0274,
+    "cost_usd_per_question_avg": 0.02055
+  },
+  "public": {
+    "questions": 50,
+    "accuracy_pct": 98.5,
+    "accuracy_method": "Fact-by-fact grader (agentic/eval/grade.py). Status in code: a not_in_corpus reference scores 1 only if the system declined, and declining an answerable question scores 0. Structured references: the LLM (gpt-oss-120b, temperature 0) only extracts the answer into the reference's JSON shape without seeing the reference; code compares item by item. Free-text references: hand-written atomic facts (eval/public_meta.jsonl), each marked stated/absent/contradicted by the LLM, with every number in a stated fact required to appear in the answer. score = max(0, (correct - 0.5 x wrong extra items) / facts). Calibrated against hand labels in eval/calibration_public.jsonl.",
+    "answered": 45,
+    "partial_answers": 1,
+    "not_in_corpus_answers": 4,
+    "input_tokens_total": 440037,
+    "output_tokens_total": 44239,
+    "tokens_per_question_avg": 9685.5,
+    "latency_ms_avg": 11563.3,
+    "latency_ms_p50": 10848.5,
+    "latency_ms_p95": 17315.1,
+    "llm_calls_per_question_avg": 3.06,
+    "tigergraph_queries_per_question_avg": 3.46,
+    "trace_steps_per_question_avg": 7.66,
+    "answers_with_tigergraph_step": 50,
+    "total_run_time_s": 578.2,
+    "cost_usd_total": 0.9918,
+    "cost_usd_per_question_avg": 0.01984
+  },
+  "pricing": {
+    "model": "gemini-4-hydrogen",
+    "usd_per_million_input_tokens": 1.5,
+    "usd_per_million_output_tokens": 7.5
+  },
+  "definitions": {
+    "tokens": "input_tokens/output_tokens summed over every LLM call of the question, as billed by the provider",
+    "latency_ms_p50/p95": "numpy.percentile (linear interpolation) over per-question latency_ms",
+    "llm_calls_per_question_avg": "trace steps carrying input_tokens, averaged",
+    "tigergraph_queries_per_question_avg": "trace steps with tigergraph=true, averaged",
+    "total_run_time_s": "sum of per-question latency_ms / 1000 (wall clock of each question)",
+    "cost_usd_total": "tokens x the provider's list price per million tokens (see pricing)"
+  }
+}

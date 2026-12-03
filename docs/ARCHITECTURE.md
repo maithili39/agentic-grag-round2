@@ -256,7 +256,7 @@ its thinking against the cap). Groq `openai/gpt-oss-120b` through its own client
 the documented fallback. A parameter the provider refuses is dropped and recorded
 in the run manifest; Gemini refuses `seed`, so its answers are close to, not
 exactly, repeatable. How the model and settings were chosen (public and dev, three
-models; low vs medium effort; 12k vs 24k evidence) is in the README's results.
+models; low vs medium effort; 12k vs 24k evidence) is in the README's evaluation section.
 Tool requests are function calls (`query_graph`); the final answer is labelled
 plain text. Tool output per call is a setting (`AGENT_EVIDENCE_CHARS`, 12,000
 characters). The grader has its own
