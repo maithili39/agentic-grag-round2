@@ -209,12 +209,15 @@ model reads results, it does not compute them.
    A call identical to an earlier one in the same question is answered from that
    result (a `repeat_call` step) rather than queried again. The final answer
    names each source that disagrees and why (`SOURCES`, appended to the answer).
+   For an uncertain event, it covers each materially different account and labels
+   its verification state; the answer cites each account's original record when shown.
 5. **Status check.** The model sometimes writes the right content under the wrong
    status: it says a figure is not recorded, and marks the question answered. Every answered or partial draft gets one small
    model call that judges only what the draft says: it gives the value asked for,
    a definite yes/no about what a source shows, part of what was asked (which the
    draft itself must say is missing: the check never judges completeness from its
-   own knowledge), or nothing established. A figure the model worked out itself because
+   own knowledge), or nothing established. Known reports with an unconfirmed
+   event or measurement are partial when the question asks for both. A figure the model worked out itself because
    no document states it counts as nothing established. Code sets `not_in_corpus` (keeping the draft in
    the explanation as what the corpus contains) or `partial`. A `status_check` step.
 6. **Answer check.** A deterministic, question-agnostic step keeps only citations
@@ -245,7 +248,8 @@ names no event, athlete, document or answer.
 - Each run records its git commit, whether any code was uncommitted, the settings
   and the questions file's hash; `--release` refuses uncommitted code and partial
   sets, so the recorded commit is the code that produced the answers.
-- `agentic/tg/server_log.py` copies TigerGraph's own log of the runs' queries beside ours.
+- For a local container, `agentic/tg/server_log.py` can copy TigerGraph's RESTPP
+  log. The submitted Cloud runs use the matching timestamped client request logs.
 - `agentic/eval/validate.py` checks a submission against every rule of the brief
   without calling TigerGraph or the LLM; `agentic/eval/reproduce.py` answers
   submitted questions again and compares status, answer, citations and the
