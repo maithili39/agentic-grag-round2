@@ -21,4 +21,3 @@ runs/
 web/node_modules/
 web/dist/
 /logs/
-web/.access

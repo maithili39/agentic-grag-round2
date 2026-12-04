@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { api } from "./api.js";
 import { Answer, AnswerText, Trace, TraceLegend } from "./parts.jsx";
 
 const EXAMPLES = [
@@ -11,7 +10,7 @@ const EXAMPLES = [
 
 /** What is happening now, from the last finished step. */
 function activity(run) {
-  if (run.waiting) return "Waiting for another question to finish";
+  if (run.waiting) return run.waiting;
   if (run.draft) return "Checking the answer";
   const last = run.steps.at(-1);
   if (!last) return "Planning the search";
@@ -33,7 +32,7 @@ export default function Ask({ status, onDoc }) {
     setRun({ question: q, steps: [], running: true });
     const update = (change) => setRun((r) => ({ ...r, ...change(r) }));
     try {
-      const res = await api("/api/ask", {
+      const res = await fetch("/api/ask", {
         method: "POST", signal: controller.signal,
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }),
       });
@@ -48,8 +47,8 @@ export default function Ask({ status, onDoc }) {
         rest = lines.pop();
         for (const line of lines.filter(Boolean)) {
           const { type, data } = JSON.parse(line);
-          if (type === "waiting") update(() => ({ waiting: true }));
-          if (type === "step") update((r) => ({ waiting: false, steps: [...r.steps, data] }));
+          if (type === "waiting") update(() => ({ waiting: data }));
+          if (type === "step") update((r) => ({ waiting: null, steps: [...r.steps, data] }));
           if (type === "draft") update(() => ({ draft: data }));
           if (type === "answer") { finished = true; update(() => ({ record: data })); }
           if (type === "error") throw new Error(data);

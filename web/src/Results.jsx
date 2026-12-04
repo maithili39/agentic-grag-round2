@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { api } from "./api.js";
 import { Answer, STATUS, StatusBadge, Trace, TraceLegend } from "./parts.jsx";
 
 const STYLES = {
@@ -18,7 +17,7 @@ export default function Results({ onDoc }) {
   const [open, setOpen] = useState(null);
 
   useEffect(() => {
-    api("/api/results").then((r) => r.json()).then(setData).catch(() => setError("The results couldn't be loaded. Reload the page."));
+    fetch("/api/results").then((r) => r.json()).then(setData).catch(() => setError("The results couldn't be loaded. Reload the page."));
   }, []);
 
   const answers = data?.sets[set].answers || [];

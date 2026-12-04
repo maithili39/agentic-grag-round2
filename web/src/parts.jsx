@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { api } from "./api.js";
 
 export const STATUS = {
   answered: "Answered",
@@ -105,7 +104,7 @@ export function DocumentPanel({ id, onClose }) {
   const ref = useRef(null);
   useEffect(() => {
     setDoc(null);
-    api(`/api/doc?id=${encodeURIComponent(id)}`).then((r) => r.json()).then(setDoc)
+    fetch(`/api/doc?id=${encodeURIComponent(id)}`).then((r) => r.json()).then(setDoc)
       .catch(() => setDoc({ error: "The document couldn't be loaded. Try again." }));
   }, [id]);
   useEffect(() => {

@@ -55,7 +55,6 @@ textarea:focus { outline: none; background: #fff; }
 .bar div { width: 25%; height: 100%; background: var(--black); animation: slide 1.2s steps(8) infinite; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
 @media (prefers-reduced-motion: reduce) { .bar div { animation: none; width: 100%; background: var(--mid); } }
-.code { display: block; width: min(420px, 100%); padding: 14px; border: var(--rule); background: var(--light); font-family: var(--mono); font-size: 18px; }
 .error { border: var(--rule); background: var(--light); padding: 12px 16px; font-weight: 700; overflow-wrap: anywhere; }
 
 /* An answer */

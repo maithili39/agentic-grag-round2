@@ -17,9 +17,11 @@ import json
 import re
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+import requests
 
 from agentic.config import GRAPH_DIR, ROOT, VECTOR_DIR, TigerGraphSettings
 from agentic.ingest.vectors import EMBEDDING_DIM
@@ -32,7 +34,38 @@ CLAIMS_SCHEMA_FILE = HERE / "schema_claims.gsql"
 QUERY_FILE = HERE / "queries.gsql"
 COUNTS_FILE = ROOT / "submission" / "graph_counts.json"
 BATCH = 500
-VECTOR_BATCH = 200
+VECTOR_BATCH = 40  # about 450 KB a request: each finishes well inside a gateway's time limit
+# Batches sent at once: over a slow link to TigerGraph Cloud the wait per request, not the
+# database, sets the pace. Vertices still all precede edges, and each batch is sent whole.
+WORKERS = 6
+ATTEMPTS = 5
+
+
+def transient(exc: Exception) -> bool:
+    """A request a gateway cut off or timed out, or a workspace still waking: the batch can
+    be sent again."""
+    code = getattr(getattr(exc, "response", None), "status_code", None)
+    return (code in (499, 502, 503, 504) or str(exc)[:4] in ("499 ", "502 ", "503 ", "504 ")
+            or isinstance(exc, (requests.ConnectionError, requests.Timeout)))
+
+
+def send_all(send, batches: list, workers: int = WORKERS) -> None:
+    """Every batch through send, several at a time. An upsert writes the same values however
+    often it is sent, so a batch that meets a transient error is sent again; any other error,
+    or a fifth failure, stops the load."""
+    def with_retry(batch) -> None:
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                return send(batch)
+            except Exception as exc:
+                if attempt == ATTEMPTS or not transient(exc):
+                    raise
+                print(f"  {str(exc)[:40]}; sending the batch again", flush=True)
+                time.sleep(10 * attempt)
+
+    with ThreadPoolExecutor(workers) as pool:
+        for _ in pool.map(with_retry, batches):
+            pass
 
 
 def schema_types() -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]]]:
@@ -144,7 +177,8 @@ def clear_data(tg: TG) -> None:
     print("cleared existing data")
 
 
-def load_graph(tg: TG) -> tuple[dict[str, int], dict[str, int]]:
+def load_graph(tg: TG, send: bool = True) -> tuple[dict[str, int], dict[str, int]]:
+    """Upserts the graph files; with send=False only counts what they hold."""
     vtypes, etypes = schema_types()
     vrows: dict[str, list] = defaultdict(list)
     with (GRAPH_DIR / "vertices.jsonl").open(encoding="utf-8") as f:
@@ -160,37 +194,57 @@ def load_graph(tg: TG) -> tuple[dict[str, int], dict[str, int]]:
 
     vcount: dict[str, int] = {}
     for vtype, rows in sorted(vrows.items()):
-        for i in range(0, len(rows), BATCH):
-            tg.conn.upsertVertices(vtype, rows[i:i + BATCH])
+        if send:
+            send_all(lambda part, vtype=vtype: tg.conn.upsertVertices(vtype, part),
+                     [rows[i:i + BATCH] for i in range(0, len(rows), BATCH)])
+            print(f"  {vtype:<13} {len(rows):>6}")
         vcount[vtype] = len(rows)
-        print(f"  {vtype:<13} {len(rows):>6}")
     ecount: dict[str, int] = defaultdict(int)
     for (src, etype, dst), rows in sorted(erows.items()):
-        for i in range(0, len(rows), BATCH):
-            tg.conn.upsertEdges(src, etype, dst, rows[i:i + BATCH])
+        if send:
+            send_all(lambda part, k=(src, etype, dst): tg.conn.upsertEdges(*k, part),
+                     [rows[i:i + BATCH] for i in range(0, len(rows), BATCH)])
+            print(f"  {etype:<16} {src}->{dst} {len(rows):>6}")
         ecount[etype] += len(rows)
-        print(f"  {etype:<16} {src}->{dst} {len(rows):>6}")
     return vcount, dict(ecount)
 
 
-def load_chunks(tg: TG) -> int:
+def loaded_chunks(tg: TG) -> set[str]:
+    """Chunks already in TigerGraph and linked from their document. A chunk's vertex and its
+    vector are written by one request, so a chunk that is there has its vector."""
+    present = {v["v_id"] for v in tg.conn.getVertices("Chunk", select="ordinal")}
+    linked = {e["to_id"] for e in tg.conn.getEdgesByType("HAS_CHUNK")}
+    return present & linked
+
+
+def load_chunks(tg: TG, only_missing: bool = False) -> int:
     chunks = [json.loads(line) for line in (VECTOR_DIR / "chunks.jsonl").open(encoding="utf-8")]
     vectors = np.load(VECTOR_DIR / "embeddings.npy")
     if len(chunks) != len(vectors):
         raise SystemExit("chunks.jsonl and embeddings.npy disagree; rerun agentic.ingest.vectors")
     started = time.perf_counter()
-    for i in range(0, len(chunks), VECTOR_BATCH):
-        part = chunks[i:i + VECTOR_BATCH]
+    todo = list(range(len(chunks)))
+    if only_missing:
+        present = loaded_chunks(tg)
+        todo = [i for i in todo if chunks[i]["id"] not in present]
+        print(f"  {len(chunks) - len(todo)} already loaded; sending {len(todo)}")
+    batches = [todo[k:k + VECTOR_BATCH] for k in range(0, len(todo), VECTOR_BATCH)]
+
+    def send(batch: list[int]) -> None:
+        part = [chunks[i] for i in batch]
         tg.conn.upsertVertices("Chunk", [
             (c["id"], {"doc_id": c["doc_id"], "ordinal": c["ordinal"], "title": c["title"],
                        "kind": c["kind"], "text": c["text"],
                        "text_fold": fold(c["title"] + "\n" + c["text"]),
-                       "emb": vectors[i + j].tolist()})
-            for j, c in enumerate(part)])
+                       "emb": vectors[i].tolist()})
+            for i, c in zip(batch, part, strict=True)])
         tg.conn.upsertEdges("Doc", "HAS_CHUNK", "Chunk", [(c["doc_id"], c["id"], {}) for c in part])
-        if (i // VECTOR_BATCH) % 20 == 0:
-            print(f"  chunks {i + len(part)}/{len(chunks)}", flush=True)
-    print(f"  {len(chunks)} chunks with vectors in {time.perf_counter() - started:.0f}s")
+        if batch[0] // VECTOR_BATCH % 100 == 0:
+            print(f"  chunks from {batch[0]}/{len(chunks)} sent", flush=True)
+
+    # Resuming means the link was too slow for many requests at once.
+    send_all(send, batches, workers=2 if only_missing else WORKERS)
+    print(f"  {len(todo)} chunks with vectors in {time.perf_counter() - started:.0f}s")
     return len(chunks)
 
 
@@ -231,20 +285,25 @@ def main() -> None:
     ap.add_argument("--reinstall", action="store_true")
     ap.add_argument("--skip-data", action="store_true", help="schema and queries only")
     ap.add_argument("--install", nargs="+", metavar="QUERY", help="reinstall just these queries")
+    ap.add_argument("--resume", action="store_true",
+                    help="after an interrupted load: keep what is loaded, send only the missing chunks")
     args = ap.parse_args()
 
     settings = TigerGraphSettings.from_env()
     ensure_graph(settings, args.recreate)
     tg = TG(settings)
+    # A request that hangs on a slow link is given up after 90 s and sent again (send_all).
+    tg.conn.customizeHeader(timeout=60_000)
     apply_schema(tg, settings.graph)
     install_queries(tg, settings.graph, args.reinstall or args.recreate, args.install)
     if args.skip_data or args.install:
         return
-    clear_data(tg)
-    print("loading graph")
-    expected_v, expected_e = load_graph(tg)
+    if not args.resume:
+        clear_data(tg)
+        print("loading graph")
+    expected_v, expected_e = load_graph(tg, send=not args.resume)
     print("loading chunks and vectors")
-    expected_v["Chunk"] = load_chunks(tg)
+    expected_v["Chunk"] = load_chunks(tg, only_missing=args.resume)
     expected_e["HAS_CHUNK"] = expected_v["Chunk"]
     verify_and_write(tg, expected_v, expected_e)
 
