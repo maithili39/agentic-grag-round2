@@ -1,4 +1,4 @@
-# The web page (web/) for a host such as Google Cloud Run; TigerGraph runs in TigerGraph Cloud.
+# The web page (web/) for a host such as Render or Google Cloud Run; TigerGraph runs in TigerGraph Cloud.
 # Set GEMINI_API_KEY, TG_HOST and TG_SECRET on the host. No key is part of the image.
 FROM node:20-slim AS page
 WORKDIR /web

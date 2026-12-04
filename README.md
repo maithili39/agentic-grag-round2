@@ -185,8 +185,8 @@ A local page to ask questions and watch each step, and to read the submitted ans
 
 It listens on this computer only, answers one question at a time, and the API key stays in `.env`.
 To host it for everyone, deploy the [Dockerfile](Dockerfile) with `GEMINI_API_KEY`, `TG_HOST` and
-`TG_SECRET` (a TigerGraph Cloud workspace) set on the host, with at least one CPU and 1 GB of memory, as a
-single instance. It answers at most 60 questions a day (`WEB_DAILY_QUESTIONS`).
+`TG_SECRET` (a TigerGraph Cloud workspace) set on the host, as a single instance
+with at least half a CPU and 512 MB (Render's Starter plan: answers in 15–20 s once it has warmed up). It answers at most 60 questions a day (`WEB_DAILY_QUESTIONS`).
 
 ## Evaluation
 
