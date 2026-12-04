@@ -47,9 +47,9 @@ Draft answer (status {status}): {answer}
 Its explanation: {explanation}
 
 What does the draft do for the question?
-- "value": it states the specific thing the question asks for (a name, number, time, place, list or reason) as established. When the question asks what sources, accounts or reports say, what they say is the thing asked for, verified or not: a draft that gives it (and says what is or is not confirmed) is "value", not "none"
+- "value": it states the specific thing the question asks for (a name, number, time, place, list or reason) as established. When the question asks only what sources, accounts or reports say, those reports are the thing asked for, verified or not.
 - "yes_no": the question asks whether a source or record proves, establishes or supersedes something, and the draft gives a definite yes or no (for example "No, that record does not prove it")
-- "part": the question asks for several things; the draft states some of them as established and itself says others are not recorded or not established. Do not judge from your own knowledge whether a list or answer is complete: a draft that names no missing part is "value"
+- "part": the question asks for several things; the draft states some of them as established and itself says others are not recorded or not established. This includes a question asking both what sources report and what actually occurred, when the reports are available but occurrence or an official measurement is unconfirmed. Do not judge from your own knowledge whether a list or answer is complete: a draft that names no missing part is "value"
 - "none": the draft says the specific thing asked for is not recorded, not established or not verified (for example "this is not recorded", "the corpus does not say"), possibly adding unofficial, estimated or unverified figures; or the draft gives only a figure it worked out itself (counted, added up or inferred from a list or table) because no document states it. A question whether something is so (not what a source shows), answered only with "the corpus does not establish it", is "none".
 
 Reply with JSON only: {{"verdict": "value" | "yes_no" | "part" | "none", "why": "<one sentence>"}}"""

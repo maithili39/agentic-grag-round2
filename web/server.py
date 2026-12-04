@@ -51,8 +51,10 @@ MAX_QUESTION = 1000
 HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}", "localhost:5173", "127.0.0.1:5173"}  # 5173: npm run dev
 _KEY = re.compile(r"(AQ\.|AIza|gsk_)[A-Za-z0-9_.-]+")
 PUBLIC = os.getenv("WEB_PUBLIC") == "1"
-# Where questions_*.jsonl are; on a host they are added as files of their own.
+# Original question files are available locally. The image carries a question-only
+# map so the Results page can display them without shipping the organizer dataset.
 QUESTIONS = Path(os.getenv("QUESTIONS_DIR") or CORPUS.parent)
+QUESTION_MAP = Path(__file__).with_name("questions.json")
 WAKE_S = 240
 DAILY = int(os.getenv("WEB_DAILY_QUESTIONS", "60"))
 MAX_WAITING = 5
@@ -99,9 +101,11 @@ def results() -> dict:
     metrics_path = SUBMISSION / "metrics.json"
     metrics = json.loads(metrics_path.read_text(encoding="utf-8")) if metrics_path.exists() else {}
     grades = {g["qid"]: g for g in rows(SUBMISSION / "judge_public.jsonl")}
+    packaged_questions = json.loads(QUESTION_MAP.read_text(encoding="utf-8")) if QUESTION_MAP.exists() else {}
     out = {}
     for name in ("public", "hidden"):
-        questions = {q["qid"]: q["question"] for q in rows(QUESTIONS / f"questions_{name}.jsonl")}
+        questions = {**packaged_questions,
+                     **{q["qid"]: q["question"] for q in rows(QUESTIONS / f"questions_{name}.jsonl")}}
         answers = []
         for a in rows(SUBMISSION / f"answers_{name}.jsonl"):
             g = grades.get(a["qid"], {})

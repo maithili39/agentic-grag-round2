@@ -20,5 +20,6 @@ RUN python -c "from agentic.ingest.vectors import embed_query; embed_query('read
 ENV HF_HUB_OFFLINE=1
 COPY submission submission
 COPY web/server.py web/server.py
+COPY web/questions.json web/questions.json
 COPY --from=page /web/dist web/dist
 CMD ["python", "web/server.py"]
